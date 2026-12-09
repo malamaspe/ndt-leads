@@ -384,7 +384,8 @@ let S=blank();
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'&&d.items)S={...blank(),...d}}catch(e){}
 const qs=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams()}})();
 const urlLead=String(qs.get('lead')||'').replace(/[^\w-]/g,'').slice(0,80);
-if(urlLead&&urlLead!==S.lead){S.lead=urlLead;S.verified='';S.prefilled='';S.requested='';S.ref=''}
+// 9.12.34: link ΑΛΛΟΥ lead στην ίδια συσκευή → καθαρός οδηγός με τα στοιχεία του νέου lead (πριν έμεναν τα πεδία / οι επιλογές του προηγούμενου)· χωρίς προηγούμενο lead → κρατά ό,τι συμπλήρωσαν
+if(urlLead&&urlLead!==S.lead){if(S.lead)S={...blank(),dev:S.dev};S.lead=urlLead;S.verified='';S.prefilled='';S.requested='';S.ref=''}
 if(!S.dev)S.dev=(()=>{try{return crypto.randomUUID()}catch(e){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)}})();
 const KEEP=['lang','lead','prefilled','requested','dev','verified','ref'];
 let lang=T[qs.get('lang')]?qs.get('lang'):T[S.lang]?S.lang:/^el\b/i.test(navigator.language||'')?'el':'en';
