@@ -6,9 +6,13 @@
 <meta name="robots" content="noindex">
 <title>AMAZE DJs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 9.12.32: η γραμματοσειρά δεν καθυστερεί πια την πρώτη εμφάνιση (πριν: CSS άλλου site που μπλόκαρε τη σελίδα στο 4G)·
+     display=optional: αν δεν είναι έτοιμη αμέσως, μένει η Arial ως το τέλος — καμία αλλαγή γραμμών / ύψους μπροστά στον επισκέπτη -->
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=optional" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=optional" rel="stylesheet"></noscript>
 <!--
-  NDT OPS · Δημόσια φόρμα leads · build 9.9.3 · 9.12.30 (οδηγός κοστολόγησης: καλεσμένοι / προϋπολογισμός, ?ref= σύσταση, amzFormDone για Meta Pixel) · 9.12.31 (ύψος iframe = περιεχόμενο, μόνο όταν αλλάζει)
+  NDT OPS · Δημόσια φόρμα leads · build 9.9.3 · 9.12.30 (οδηγός κοστολόγησης: καλεσμένοι / προϋπολογισμός, ?ref= σύσταση, amzFormDone για Meta Pixel) · 9.12.31 (ύψος iframe = περιεχόμενο, μόνο όταν αλλάζει) · 9.12.32 (εμφάνιση αμέσως: στατικό forms/<…>.json → αντίγραφο συσκευής → getLeadFormPublic στο παρασκήνιο)
   Μία σελίδα για όλες τις φόρμες: form.html?f=<κωδικός> (+ &kiosk=1 για τα tablet του περιπτέρου).
   Ρυθμίσεις φόρμας: OPS → Leads → 📋 Φόρμες. Server: apps-script/LeadForms.gs (getLeadFormPublic · submitLeadForm).
   Χωρίς React / build: φορτώνει γρήγορα σε κινητό (QR) και σε iframe στο site.
@@ -19,7 +23,7 @@
 html,body{background:var(--bg);color:var(--tx);font-family:'Open Sans',Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%}
 body{min-height:100vh}
 .wrap{max-width:520px;margin:0 auto;padding:20px 16px 28px}
-.logo{display:block;margin:4px auto 14px;max-width:240px;width:70%;height:auto}
+.logo{display:block;margin:4px auto 14px;max-width:240px;width:70%;height:auto;aspect-ratio:300/75}   /* 9.12.32: χώρος από πριν — το ύψος δεν αλλάζει όταν αποκωδικοποιηθεί η εικόνα */
 .logoTxt{text-align:center;font-weight:700;letter-spacing:3px;font-size:15px;margin:6px 0 16px}
 .bar{display:flex;justify-content:flex-end;margin-bottom:6px}
 .lang{display:flex;border:1px solid var(--br);border-radius:999px;overflow:hidden}
@@ -136,7 +140,8 @@ input:disabled{opacity:.35}
   var lastHeight = 0;
   function postHeight() {
     try {
-      if (!window.parent || window.parent === window) return;   // εκτός iframe
+      if (!window.parent || window.parent === window) return;
+      if (!cfg) return;   // 9.12.32: όχι το «…» της αναμονής — το iframe μένει στο αρχικό ύψος ως την πρώτη εμφάνιση της φόρμας   // εκτός iframe
       var w = document.querySelector('.wrap');
       var h = w ? Math.ceil(w.getBoundingClientRect().height) : 0;
       if (!h || h === lastHeight) return;
@@ -264,17 +269,89 @@ input:disabled{opacity:.35}
       function (e) { if (e && !e.net) setQueue(queue().slice(1)); flushing = false; if (e && !e.net) { render(); flush(); } });
   }
 
+  // ─── 9.12.32: εμφάνιση αμέσως ───────────────────────────────────────────────
+  // 1) αντίγραφο της συσκευής (localStorage, 0 ms) · 2) στατικό forms/<sha256('lf:'+κωδικός)[0:20]>.json στο ίδιο GitHub Pages
+  //    (το γράφει η OPS σε κάθε αλλαγή / Deploy — LeadFormsPages.gs) · 3) getLeadFormPublic στο παρασκήνιο: ο server έχει πάντα
+  //    τον τελευταίο λόγο. Νέα εμφάνιση μόνο αν άλλαξε κάτι που φαίνεται — και χωρίς να χαθεί ό,τι έγραψε ο επισκέπτης.
+  var CKEY = 'lf_cfg_' + CODE;
+  var sig = '', fromServer = false, began = false, staticState = 'pending', serverFailed = false;
+  // Ανοιχτή; (ίδιοι κανόνες με το _lfOpenState_ του server· σε δοκιμή οι ημερομηνίες δεν μετράνε)
+  function openOf(w) {
+    if (!w || !w.active) return false;
+    if (w.test) return true;
+    var d = todayStr();
+    if (w.from && d < w.from) return false;
+    if (w.to && d > w.to) return false;
+    return true;
+  }
+  function sigOf(c) { return JSON.stringify([c.found, !!c.open, !!c.test, c.eventType, !!c.wedding, c.brand, !!c.autoSend, !!c.guide, c.contactEmail || '', c.texts]); }
+  // Ξανασχεδιάζει κρατώντας τιμές, εστίαση και θέση του κέρσορα
+  function renderKeep() {
+    var a = document.activeElement, id = a && a.id && app.contains(a) ? a.id : '', s0 = null, s1 = null;
+    if (id) { try { s0 = a.selectionStart; s1 = a.selectionEnd; } catch (e) { /* email / number: χωρίς επιλογή */ } }
+    render();
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (!el) return;
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { /* τίποτα */ } }
+    try { if (s0 != null) el.setSelectionRange(s0, s1); } catch (e) { /* email / number */ }
+  }
+  function apply(c, src) {
+    if (!c || typeof c !== 'object') return false;
+    if (src !== 'server' && fromServer) return false;   // ο server έχει τον τελευταίο λόγο
+    c = JSON.parse(JSON.stringify(c));
+    if (!c.texts) c.texts = {};
+    if (src !== 'server' && c.found !== false) { if (!c.win || !c.texts.GR) return false; c.open = openOf(c.win); }
+    if (src === 'server') fromServer = true;
+    var s = sigOf(c);
+    if (cfg && s === sig) { cfg = c; return true; }   // ίδια εμφάνιση → κανένα render (ούτε τρεμόπαιγμα)
+    if (cfg && !state.done) grab();
+    cfg = c; sig = s;
+    renderKeep();
+    if (!began) { began = true; if (KIOSK) { flush(); setInterval(flush, 20000); } }
+    return true;
+  }
+  function keep(c) { try { lsSet(CKEY, JSON.stringify(c)); } catch (e) { /* χωρίς αποθήκευση */ } }
+  function showNet() { if (!cfg) app.innerHTML = '<div class="msg">' + t('net') + '</div>'; }
+  function staticPath(cb) {
+    try {
+      var sub = window.crypto && window.crypto.subtle;
+      if (!sub || !window.TextEncoder) return cb('');
+      sub.digest('SHA-256', new TextEncoder().encode('lf:' + CODE)).then(function (b) {
+        cb('forms/' + Array.prototype.map.call(new window.Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 20) + '.json');
+      }, function () { cb(''); });
+    } catch (e) { cb(''); }
+  }
+  function loadStatic() {
+    function fail() { staticState = 'fail'; if (serverFailed) showNet(); }
+    staticPath(function (p) {
+      if (!p) return fail();
+      fetch(p).then(function (r) { if (!r.ok) throw new Error('static'); return r.json(); }).then(function (c) {
+        staticState = 'ok';
+        if (c && c.v === 1 && apply(c, 'static') && !fromServer) keep(c);
+        else if (!cfg) fail();
+      }, fail);
+    });
+  }
+  function loadServer() {
+    call('getLeadFormPublic', [CODE]).then(function (c) {
+      c = c || { found: false };
+      apply(c, 'server');
+      keep(c);
+    }, function () {
+      if (fromServer || cfg) return;   // η φόρμα φαίνεται ήδη (JSON / αντίγραφο) — η υποβολή πάει στον server ούτως ή άλλως
+      serverFailed = true;
+      if (staticState !== 'pending') showNet();
+      setTimeout(function () { if (!fromServer && !cfg) loadServer(); }, 8000);
+    });
+  }
   function load() {
     if (!CODE) { cfg = { found: false, texts: {} }; render(); return; }
-    call('getLeadFormPublic', [CODE]).then(function (c) {
-      cfg = c || { found: false };
-      if (!cfg.texts) cfg.texts = {};
-      render();
-      if (KIOSK) { flush(); setInterval(flush, 20000); }
-    }, function () {
-      app.innerHTML = '<div class="msg">' + t('net') + '</div>';
-      setTimeout(load, 8000);
-    });
+    var local = null;
+    try { local = JSON.parse(lsGet(CKEY) || 'null'); } catch (e) { local = null; }
+    if (local && local.found !== false) apply(local, 'local');
+    loadStatic();
+    loadServer();
   }
   window.addEventListener('online', flush);
   window.addEventListener('resize', postHeight);
