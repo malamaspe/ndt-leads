@@ -291,7 +291,9 @@ reset:'Διαγραφή όλων και νέα αρχή',resetSure:'Σίγουρ
 copiedSum:'Η σύνοψη αντιγράφηκε. Επικολλήστε τη σε Viber, WhatsApp ή email.',copiedCode:'Ο κωδικός αντιγράφηκε.',copyFail:'Ο browser δεν επέτρεψε την αντιγραφή.',loaded:'Τα στοιχεία φορτώθηκαν.',badCode:'Ο κωδικός δεν αναγνωρίστηκε. Αντιγράψτε τον ξανά ολόκληρο.',
 ctaH:'Μία από τις τρεις προσφορές DJ, από την Amaze DJs',ctaP:'Ζητήστε μας αναλυτική πρόταση με όσα περιλαμβάνονται, για να τη βάλετε δίπλα στις άλλες και να συγκρίνετε δίκαια.',
 ctaBtn:'Ζητήστε προσφορά',ctaNote:'Με το πάτημα στέλνουμε στην Amaze DJs μόνο ημερομηνία, περιοχή, καλεσμένους και προϋπολογισμό. Η πρόταση έρχεται στο email σας.',
-ctaSent:'Η πρότασή σας ετοιμάζεται και θα έρθει στο email σας.',ctaSentBtn:'✓ Η προσφορά ζητήθηκε',ctaSending:'Αποστολή…',ctaErr:'Κάτι δεν πήγε καλά. Δοκιμάστε ξανά σε λίγο.',
+ctaSent:'Η πρότασή σας ετοιμάζεται και θα έρθει στο email σας.',ctaSentBtn:'✓ Η προσφορά ζητήθηκε',
+ctaBookedH:'Η μουσική του γάμου σας είναι στα χέρια μας 🎉',ctaBookedP:'Έχετε ήδη κλείσει την Amaze DJs. Χρησιμοποιήστε τον οδηγό για όλα τα υπόλοιπα έξοδα του γάμου σας.',
+ctaPropH:'Η πρότασή μας σας έχει σταλεί',ctaPropP:'Θα τη βρείτε στο email σας. Για οποιαδήποτε ερώτηση, απαντήστε σε εκείνο το email και θα σας απαντήσουμε αμέσως.',ctaSending:'Αποστολή…',ctaErr:'Κάτι δεν πήγε καλά. Δοκιμάστε ξανά σε λίγο.',
 foot:'Ό,τι γράφετε εδώ μένει μόνο σε αυτή τη συσκευή, εκτός αν ζητήσετε προσφορά. Δωρεάν εργαλείο από την Amaze DJs.',
 sumTitle:'Κοστολόγηση γάμου',sumEst:(e,b)=>`Εκτίμηση: ${e} (κλεισμένα ${b})`,sumBudget:'Προϋπολογισμός',sumLeft:'υπόλοιπο',sumOver:'υπέρβαση',sBooked:'κλείστηκε',sRec:'πρόταση',sOffer:'προσφορά',
 sumFoot:'Με το δωρεάν εργαλείο κοστολόγησης της Amaze DJs · amazedjs.gr',sumFootRef:'Ζητήστε κι εσείς τον δωρεάν οδηγό κοστολόγησης της Amaze DJs:',
@@ -325,7 +327,9 @@ reset:'Clear everything and start over',resetSure:'Sure? Tap again to clear',res
 copiedSum:'Summary copied. Paste it into WhatsApp, Viber or an email.',copiedCode:'Code copied.',copyFail:'The browser did not allow copying.',loaded:'Your details are loaded.',badCode:'The code was not recognised. Copy the whole code again.',
 ctaH:'One of your three DJ quotes, from Amaze DJs',ctaP:'Ask us for a detailed proposal listing everything included, so you can set it next to the others and compare fairly.',
 ctaBtn:'Request a quote',ctaNote:'Tapping sends Amaze DJs only your date, area, guest count and budget. The proposal arrives in your email.',
-ctaSent:'Your proposal is being prepared and will arrive in your email.',ctaSentBtn:'✓ Quote requested',ctaSending:'Sending…',ctaErr:'Something went wrong. Please try again shortly.',
+ctaSent:'Your proposal is being prepared and will arrive in your email.',ctaSentBtn:'✓ Quote requested',
+ctaBookedH:'The music of your wedding is in our hands 🎉',ctaBookedP:'You have already booked Amaze DJs. Use the guide for all the other costs of your wedding.',
+ctaPropH:'Our proposal has been sent to you',ctaPropP:'You will find it in your email. For any question, just reply to that email and we will get back to you right away.',ctaSending:'Sending…',ctaErr:'Something went wrong. Please try again shortly.',
 foot:'What you enter stays on this device only, unless you request a quote. A free tool by Amaze DJs.',
 sumTitle:'Wedding budget',sumEst:(e,b)=>`Estimate: ${e} (booked ${b})`,sumBudget:'Budget',sumLeft:'left',sumOver:'over',sBooked:'booked',sRec:'suggested',sOffer:'quote',
 sumFoot:'Made with the free wedding budget tool by Amaze DJs · amazedjs.gr',sumFootRef:'Get your own free wedding budget guide from Amaze DJs:',
@@ -379,15 +383,15 @@ const rNum=v=>{const n=parseFloat(String(v??'').replace(',','.'));return n>0&&n<
 const clamp=x=>Math.max(0,Math.min(1,x));
 const daysTo=d=>{const [y,m,dd]=String(d||'').split('-').map(Number);if(!y||!m||!dd)return null;const n=new Date();return Math.round((new Date(y,m-1,dd)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
 const ITEM={};CATS.forEach(c=>c.i.forEach(([id,el,en,pu])=>ITEM[id]={id,n:{el,en},pu:!!pu,cat:c.id}));
-const blank=()=>({names:'',date:'',area:'',guests:'',budget:'',mode:'bal',items:{},custom:{},demo:null,lang:'',lead:'',prefilled:'',requested:'',dev:'',verified:'',ref:''});
+const blank=()=>({names:'',date:'',area:'',guests:'',budget:'',mode:'bal',items:{},custom:{},demo:null,lang:'',lead:'',prefilled:'',requested:'',dev:'',verified:'',ref:'',stage:''});
 let S=blank();
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'&&d.items)S={...blank(),...d}}catch(e){}
 const qs=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams()}})();
 const urlLead=String(qs.get('lead')||'').replace(/[^\w-]/g,'').slice(0,80);
 // 9.12.34: link ΑΛΛΟΥ lead στην ίδια συσκευή → καθαρός οδηγός με τα στοιχεία του νέου lead (πριν έμεναν τα πεδία / οι επιλογές του προηγούμενου)· χωρίς προηγούμενο lead → κρατά ό,τι συμπλήρωσαν
-if(urlLead&&urlLead!==S.lead){if(S.lead)S={...blank(),dev:S.dev};S.lead=urlLead;S.verified='';S.prefilled='';S.requested='';S.ref=''}
+if(urlLead&&urlLead!==S.lead){if(S.lead)S={...blank(),dev:S.dev};S.lead=urlLead;S.verified='';S.prefilled='';S.requested='';S.ref='';S.stage=''}
 if(!S.dev)S.dev=(()=>{try{return crypto.randomUUID()}catch(e){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)}})();
-const KEEP=['lang','lead','prefilled','requested','dev','verified','ref'];
+const KEEP=['lang','lead','prefilled','requested','dev','verified','ref','stage'];
 let lang=T[qs.get('lang')]?qs.get('lang'):T[S.lang]?S.lang:/^el\b/i.test(navigator.language||'')?'el':'en';
 let t=T[lang],NF;
 const fmt=n=>NF.format(Math.round(n));
@@ -424,7 +428,7 @@ function itemHTML(i){
  h+='<div class="ib">';
  const tips=TIPS[id]&&TIPS[id][lang];
  if(tips){const dj=id==='dj',lk=live()?`<a href="#cta">${t.djLink}</a>`:`<a href="${CONFIG.requestUrl}" target="_blank" rel="noopener">${t.djLink} ↗</a>`;
-  h+=`<details class="tip"${dj?' open':''}><summary>${dj?t.tipDj:t.tip}</summary><ul>${tips.map(x=>`<li>${x}</li>`).join('')}</ul>${dj?`<p class="by">${t.djBy} ${lk}</p>`:''}</details>`}
+  h+=`<details class="tip"${dj?' open':''}><summary>${dj?t.tipDj:t.tip}</summary><ul>${tips.map(x=>`<li>${x}</li>`).join('')}</ul>${dj&&!(live()&&S.stage)?`<p class="by">${t.djBy} ${lk}</p>`:''}</details>`}
  h+=`<div class="unit"><label class="chk"><input type="checkbox" data-k="pu" data-id="${id}"${s.pu?' checked':''}>${t.perUnit}</label>${s.pu?`<label class="qty">${t.qty}<input data-k="qty" data-id="${id}" inputmode="numeric" value="${esc(s.qty||'')}" placeholder="${G||t.phQty}"></label>`:''}</div>`;
  const row=(lb,k,at,ph)=>`<div class="ql">${lb}</div>`+[0,1,2].map(c=>`<div class="c" data-c="${c}"><input data-id="${id}" data-q="${c}" data-k="${k}" ${at} value="${esc(s.q[c][k]||'')}" placeholder="${ph}" aria-label="${lb}, ${t.offer} ${L[c]}"></div>`).join('');
  h+=`<div class="qg" id="qg-${id}">`+[0,1,2].map(c=>`<div class="qh" data-c="${c}">${t.offer} ${L[c]}</div>`).join('');
@@ -507,7 +511,12 @@ function paintAll(){$$('.item').forEach(e=>paintItem(e.dataset.id));cats().forEa
 function paint(id){paintItem(id);const c=cats().find(c=>c.items.some(i=>i.id===id));if(c)paintCat(c);paintSum()}
 function paintCta(){
  const box=$('#ctaAct');$('#refRow').hidden=!live();
- if(live()&&S.requested)box.innerHTML=`<button class="btn" disabled>${t.ctaSentBtn}</button><p class="cnote">${t.ctaSent}</p>`;
+ // 9.12.35: κλεισμένο ζευγάρι / πρόταση ήδη σταλμένη → μόνο ενημέρωση, κανένα κουμπί
+ const stg=live()&&!S.requested?S.stage:'';
+ $('#cta h2').textContent=stg==='booked'?t.ctaBookedH:stg==='proposed'?t.ctaPropH:t.ctaH;
+ $('#cta [data-t="ctaP"]').textContent=stg==='booked'?t.ctaBookedP:stg==='proposed'?t.ctaPropP:t.ctaP;
+ if(stg)box.innerHTML='';
+ else if(live()&&S.requested)box.innerHTML=`<button class="btn" disabled>${t.ctaSentBtn}</button><p class="cnote">${t.ctaSent}</p>`;
  else if(live())box.innerHTML=`<button class="btn" id="reqBtn">${t.ctaBtn}</button><p class="cnote">${t.ctaNote}</p>`;
  else box.innerHTML=`<a class="btn" href="${CONFIG.requestUrl}" target="_blank" rel="noopener">${t.ctaBtn} ↗</a><p class="cnote">amazedjs.gr</p>`;
 }
@@ -563,6 +572,8 @@ function applyLead(r){
  if(!qs.get('lang')&&T[r.lang]&&!S.lang)lang=r.lang;
  if(r.requested)S.requested=S.requested||String(r.requested);
  if(r.ref)S.ref=String(r.ref);
+ // 9.12.35: 'booked' (κλεισμένος γάμος) / 'proposed' (η πρόταση έχει σταλεί) → χωρίς «Ζητήστε προσφορά»
+ S.stage=r.stage==='booked'||r.stage==='proposed'?r.stage:'';
  S.verified=S.lead;
 }
 function showTool(){document.documentElement.classList.remove('gating');$('#gate').hidden=true;$('#app').hidden=false;syncSettings();applyLang()}
@@ -601,6 +612,7 @@ async function requestProposal(b){
  b.disabled=true;b.textContent=t.ctaSending;
  try{
   const r=await api('requestGuideProposal',[S.lead,S.dev,{lang,names:S.names,date:S.date,area:S.area,guests:pInt(S.guests)||null,budget:pNum(S.budget)||null}],true);
+  if(r.status==='booked'){S.stage='booked';save();paintCta();return}   // 9.12.35
   if(r.status!=='ok'&&r.status!=='already')throw 0;S.requested=new Date().toISOString();save();paintCta();
  }catch(e){b.disabled=false;b.textContent=t.ctaBtn;toast(t.ctaErr)}
 }
