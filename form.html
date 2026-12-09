@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <!--
-  NDT OPS · Δημόσια φόρμα leads · build 9.9.3
+  NDT OPS · Δημόσια φόρμα leads · build 9.9.3 · 9.12.30 (οδηγός κοστολόγησης: καλεσμένοι / προϋπολογισμός, ?ref= σύσταση, amzFormDone για Meta Pixel)
   Μία σελίδα για όλες τις φόρμες: form.html?f=<κωδικός> (+ &kiosk=1 για τα tablet του περιπτέρου).
   Ρυθμίσεις φόρμας: OPS → Leads → 📋 Φόρμες. Server: apps-script/LeadForms.gs (getLeadFormPublic · submitLeadForm).
   Χωρίς React / build: φορτώνει γρήγορα σε κινητό (QR) και σε iframe στο site.
@@ -30,7 +30,7 @@ h1{font-size:22px;font-weight:700;text-align:center;line-height:1.25;margin-bott
 .card{background:var(--card);border:1px solid var(--br);border-radius:14px;padding:16px}
 label.f{display:block;font-size:12px;font-weight:600;color:var(--mu);letter-spacing:.3px;margin:12px 0 6px}
 label.f:first-child{margin-top:0}
-input[type=text],input[type=tel],input[type=email],input[type=date]{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--br);border-radius:10px;padding:13px 12px;font:16px 'Open Sans',sans-serif;outline:none;color-scheme:dark}
+input[type=text],input[type=tel],input[type=email],input[type=date],input[type=number]{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--br);border-radius:10px;padding:13px 12px;font:16px 'Open Sans',sans-serif;outline:none;color-scheme:dark}
 input:focus{border-color:var(--ac)}
 input:disabled{opacity:.35}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--tx);margin-top:8px;cursor:pointer;line-height:1.4}
@@ -64,11 +64,13 @@ input:disabled{opacity:.35}
   var q = new URLSearchParams(location.search);
   var CODE = String(q.get('f') || '').trim().toLowerCase();
   var KIOSK = q.get('kiosk') === '1';
+  // 9.12.30: σύσταση από ζευγάρι που έχει τον οδηγό κοστολόγησης (?ref=<κωδικός>)
+  var REF = String(q.get('ref') || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
   var QKEY = 'lf_queue_' + CODE;
   var app = document.getElementById('app');
   var cfg = null, lang = (q.get('lang') || (navigator.language || 'el')).toLowerCase().indexOf('en') === 0 ? 'EN' : 'GR';
   var state = { subId: newId(), busy: false, err: '', done: false, offline: false };
-  var vals = { name: '', phone: '', email: '', eventDate: '', noDate: false, venue: '', noVenue: false, consent: false };
+  var vals = { name: '', phone: '', email: '', eventDate: '', noDate: false, venue: '', noVenue: false, consent: false, guests: '', budget: '' };
 
   var T = {
     GR: { names: 'Ονόματα ζευγαριού', name: 'Ονοματεπώνυμο', phone: 'Κινητό', email: 'Email', wdate: 'Ημερομηνία γάμου', date: 'Ημερομηνία εκδήλωσης',
@@ -78,7 +80,9 @@ input:disabled{opacity:.35}
       phHint: 'π.χ. 69XXXXXXXX (ή με + για ξένο αριθμό)', req: 'Συμπληρώστε όλα τα πεδία.',
       consentP: 'Συμφωνώ να επικοινωνήσει μαζί μας η {b} για την πρότασή της.', consentO: 'Συμφωνώ να επικοινωνήσει μαζί μας η {b} για την εκδήλωσή μας.',
       privacy: 'Τα στοιχεία σας τα χρησιμοποιεί η {b} μόνο για να επικοινωνήσει μαζί σας γι\' αυτό το αίτημα. Δεν τα δίνουμε σε τρίτους. Αν δεν προχωρήσουμε μαζί, τα διαγράφουμε μέσα σε 12 μήνες. Για πρόσβαση, διόρθωση ή διαγραφή: {e}.',
-      next: 'Η φόρμα ετοιμάζεται για το επόμενο ζευγάρι…', again: 'Νέα καταχώρηση' },
+      next: 'Η φόρμα ετοιμάζεται για το επόμενο ζευγάρι…', again: 'Νέα καταχώρηση',
+      guests: 'Καλεσμένοι (περίπου, προαιρετικό)', budget: 'Προϋπολογισμός γάμου σε € (προαιρετικό)', area: 'Χώρος ή περιοχή (π.χ. «Κηφισιά»)',
+      consentG: 'Συμφωνώ να μου στείλει η {b} τον οδηγό και να επικοινωνήσει μαζί μας για τον γάμο μας.' },
     EN: { names: 'Couple’s names', name: 'Full name', phone: 'Mobile', email: 'Email', wdate: 'Wedding date', date: 'Event date',
       noDate: 'Not decided yet', venue: 'Venue (e.g. “X Estate, Kifisia”)', noVenue: 'Not found yet', send: 'Send', sending: 'Sending…',
       didYou: 'Did you mean', notFound: 'Form not found. Please check the link.', net: 'No connection — please try again shortly. Your details are kept.',
@@ -86,7 +90,9 @@ input:disabled{opacity:.35}
       phHint: 'Use + and country code for non-Greek numbers', req: 'Please fill in all fields.',
       consentP: 'I agree to be contacted by {b} about their proposal.', consentO: 'I agree to be contacted by {b} about our event.',
       privacy: '{b} uses your details only to contact you about this request. We do not share them with third parties. If we do not work together, we delete them within 12 months. For access, correction or deletion: {e}.',
-      next: 'Getting ready for the next couple…', again: 'New entry' },
+      next: 'Getting ready for the next couple…', again: 'New entry',
+      guests: 'Guests (approx., optional)', budget: 'Wedding budget in € (optional)', area: 'Venue or area (e.g. “Kifisia”)',
+      consentG: 'I agree that {b} may email me the guide and contact us about our wedding.' },
   };
   function t(k) { return T[lang][k]; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -127,6 +133,10 @@ input:disabled{opacity:.35}
   function postHeight() {
     try { if (window.parent && window.parent !== window) window.parent.postMessage({ amzFormHeight: document.documentElement.scrollHeight }, '*'); } catch (e) { /* εκτός iframe */ }
   }
+  // 9.12.30: επιτυχής υποβολή → η σελίδα του site στέλνει «Lead» στο Meta Pixel
+  function postDone() {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage({ amzFormDone: true, form: CODE }, '*'); } catch (e) { /* εκτός iframe */ }
+  }
 
   function header() {
     var h = '';
@@ -157,11 +167,13 @@ input:disabled{opacity:.35}
         (fix ? '<div class="hint">' + t('didYou') + ' <a id="fix" data-v="' + esc(fix) + '">' + esc(fix) + '</a>;</div>' : '') +
         '<label class="f" for="eventDate">' + t(w ? 'wdate' : 'date') + '</label><input type="date" id="eventDate" min="' + todayStr() + '" value="' + esc(vals.eventDate) + '"' + (vals.noDate ? ' disabled' : '') + '>' +
         '<label class="chk"><input type="checkbox" id="noDate"' + (vals.noDate ? ' checked' : '') + '>' + t('noDate') + '</label>' +
-        '<label class="f" for="venue">' + t('venue') + '</label><input type="text" id="venue" maxlength="150" value="' + esc(vals.venue) + '"' + (vals.noVenue ? ' disabled' : '') + '>' +
+        '<label class="f" for="venue">' + t(cfg.guide ? 'area' : 'venue') + '</label><input type="text" id="venue" maxlength="150" value="' + esc(vals.venue) + '"' + (vals.noVenue ? ' disabled' : '') + '>' +
         '<label class="chk"><input type="checkbox" id="noVenue"' + (vals.noVenue ? ' checked' : '') + '>' + t('noVenue') + '</label>' +
+        (cfg.guide ? '<label class="f" for="guests">' + t('guests') + '</label><input type="number" id="guests" inputmode="numeric" min="1" max="5000" value="' + esc(vals.guests) + '">' +
+          '<label class="f" for="budget">' + t('budget') + '</label><input type="number" id="budget" inputmode="numeric" min="1" step="100" value="' + esc(vals.budget) + '">' : '') +
         '<input type="text" class="hp" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<label class="chk" style="margin-top:16px"><input type="checkbox" id="consent"' + (vals.consent ? ' checked' : '') + '>' +
-          esc(t(cfg.autoSend ? 'consentP' : 'consentO').replace('{b}', brandName())) + '</label>' +
+          esc(t(cfg.guide ? 'consentG' : cfg.autoSend ? 'consentP' : 'consentO').replace('{b}', brandName())) + '</label>' +
         '<div class="privacy">' + esc(t('privacy').replace('{b}', brandName()).replace('{e}', cfg.contactEmail || '')) + '</div>' +
         (state.err ? '<div class="err" id="err">' + esc(state.err) + '</div>' : '') +
         '<button class="btn" type="submit" id="send"' + (state.busy ? ' disabled' : '') + '>' + t(state.busy ? 'sending' : 'send') + '</button>' +
@@ -176,7 +188,7 @@ input:disabled{opacity:.35}
   }
 
   function grab() {
-    ['name', 'phone', 'email', 'eventDate', 'venue'].forEach(function (k) { var el = document.getElementById(k); if (el) vals[k] = el.value; });
+    ['name', 'phone', 'email', 'eventDate', 'venue', 'guests', 'budget'].forEach(function (k) { var el = document.getElementById(k); if (el) vals[k] = el.value; });
     ['noDate', 'noVenue', 'consent'].forEach(function (k) { var el = document.getElementById(k); if (el) vals[k] = el.checked; });
   }
 
@@ -199,7 +211,7 @@ input:disabled{opacity:.35}
   }
 
   function reset() {
-    vals = { name: '', phone: '', email: '', eventDate: '', noDate: false, venue: '', noVenue: false, consent: false };
+    vals = { name: '', phone: '', email: '', eventDate: '', noDate: false, venue: '', noVenue: false, consent: false, guests: '', budget: '' };
     state = { subId: newId(), busy: false, err: '', done: false, offline: false };
     render();
     try { window.scrollTo(0, 0); } catch (e) { /* jsdom */ }
@@ -209,7 +221,8 @@ input:disabled{opacity:.35}
     var hp = document.getElementById('website');
     return { subId: state.subId, lang: lang, name: vals.name, phone: vals.phone, email: vals.email,
       eventDate: vals.noDate ? '' : vals.eventDate, noDate: vals.noDate, venue: vals.noVenue ? '' : vals.venue, noVenue: vals.noVenue,
-      consent: vals.consent, channel: KIOSK ? 'kiosk' : 'web', website: hp ? hp.value : '' };
+      consent: vals.consent, channel: KIOSK ? 'kiosk' : 'web', website: hp ? hp.value : '',
+      guests: cfg && cfg.guide ? vals.guests : '', budget: cfg && cfg.guide ? vals.budget : '', ref: REF };   // 9.12.30
   }
 
   function submit() {
@@ -219,7 +232,7 @@ input:disabled{opacity:.35}
     var d = payload();
     state.busy = true; state.err = ''; render();
     call('submitLeadForm', [CODE, d]).then(function () {
-      state.busy = false; state.done = true; state.offline = false; render(); afterDone();
+      state.busy = false; state.done = true; state.offline = false; render(); postDone(); afterDone();
     }, function (e) {
       state.busy = false;
       if (e && e.net && KIOSK) {   // περίπτερο: κρατάμε την καταχώρηση και πάμε στο επόμενο ζευγάρι
