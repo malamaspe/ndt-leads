@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Κοστολόγηση Γάμου</title>
+<meta name="claude:search" content="Δωρεάν εργαλείο κοστολόγησης γάμου για κινητό, από την Amaze DJs, σε ελληνικά και αγγλικά. Τα ζευγάρια γράφουν έως τρεις προσφορές για κάθε έξοδο του γάμου σε κατηγορίες, και το εργαλείο αθροίζει, συγκρίνει τιμή, κριτικές Google και εντύπωση και προτείνει την καλύτερη. Wedding budget planner and vendor quote comparison against a budget, in navy and silver.">
+<script>
+/* Σύνδεση με NDT OPS. Κενό opsUrl = αυτόνομο εργαλείο (χωρίς φόρμα / προσωπικό link).
+   Με opsUrl: χωρίς προσωπικό ?lead= → σελίδα «ζητήστε τον οδηγό» (φόρμα). Συμβάσεις: docs/wedding_guide_brief.md */
+/* 9.12.30: opsUrl = το ίδιο APPS_SCRIPT_URL με το web/lead_form.html (server: apps-script/WeddingGuide.gs). Ανεβαίνει με το Deploy → ndt-leads/guide.html */
+window.WBG={opsUrl:'https://script.google.com/macros/s/AKfycbxu6oBabrOrGB6QGCoBg0hpQ8yK7aknfeuy3Li1r5F5ExgkmrCm1af4SuaIZKp6cV7x/exec',formUrl:{el:'https://amazedjs.gr/odigos-gamou/',en:'https://amazedjs.gr/en/wedding-guide/'},requestUrl:'https://amazedjs.gr'};
+if(window.WBG.opsUrl)document.documentElement.classList.add('gating');
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+/* VOICE: calm, clear, reassuring: a planner's ledger that anyone can read on a phone at a glance
+   IDEA: the quote sheet a planner keeps: three quotes side by side, the suggested one marked in gold
+   PICTURE: the live total against the budget, large, with a bar, right under the Amaze DJs logo
+   COLOUR+TYPE: Amaze DJs navy #1f2d4d and silver from the logo, gold only for the suggestion; Manrope throughout, 17px body
+   LAYOUT: one column up to 760px, sticky total strip, categories as accordions, 3-column quote grid */
+:root{--bg:#f3f5f9;--card:#fff;--ink:#141c2e;--mute:#455066;--line:#d6dce7;--pri:#1f2d4d;--onpri:#fff;--track:#e4e9f2;--gold:#8a6312;--gsoft:#f7efdc;--bad:#b3341f;--navy:#1f2d4d;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1322;--card:#172036;--ink:#eef1f7;--mute:#aab3c7;--line:#2c3854;--pri:#dfe5f0;--onpri:#1f2d4d;--track:#243050;--gold:#e3bf6f;--gsoft:#2d2a20;--bad:#f39079;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1322;--card:#172036;--ink:#eef1f7;--mute:#aab3c7;--line:#2c3854;--pri:#dfe5f0;--onpri:#1f2d4d;--track:#243050;--gold:#e3bf6f;--gsoft:#2d2a20;--bad:#f39079;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto;padding-inline:max(4vw,14px)}
+h1,h2{font-weight:800;line-height:1.12;margin:0;text-wrap:balance;letter-spacing:-.01em}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{font-size:17px;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;min-height:48px}
+input::placeholder,textarea::placeholder{color:var(--mute);opacity:.75}
+input[type=date]{-webkit-appearance:none;appearance:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--pri);background:none;color:var(--pri);font-weight:700;font-size:16px;text-decoration:none}
+.btn.solid{background:var(--pri);color:var(--onpri)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.small{font-size:14px;color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.strip{position:fixed;inset:0 0 auto;z-index:9;background:var(--navy);color:#fff;transform:translateY(-105%);transition:transform .25s ease;box-shadow:0 6px 18px -10px #000}
+.strip.show{transform:none}
+.strip .wrap{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-block:10px;font-size:15px}
+.strip b{font-size:18px}
+</style>
+<div class="strip" id="strip" aria-hidden="true"><div class="wrap"><span><span data-t="estLabel">Εκτίμηση</span> <b class="num" id="stTot">0 €</b></span><span class="num" id="stLeft"></span></div></div>
+
+<style>
+.hero{background:var(--navy);color:#fff;padding:20px 0 74px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{display:block;width:min(250px,64vw);height:auto}
+.lang{flex:none;min-height:44px;min-width:56px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);background:none;color:#fff;font-weight:800;font-size:15px}
+.hero h1{font-size:clamp(30px,8vw,44px);margin:22px 0 10px;color:#fff}
+.hero p{margin:0;max-width:32em;color:#d5dcea;font-size:17px}
+</style>
+<header class="hero"><div class="wrap">
+<div class="top"><img class="logo" src="data:image/png;base64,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" alt="Amaze DJs" width="640" height="157"><button class="lang" id="lang" aria-label="English">EN</button></div>
+<h1 data-t="title">Η κοστολόγηση του γάμου σας</h1>
+<p data-t="lead">Γράψτε έως τρεις προσφορές για κάθε έξοδο. Το εργαλείο τις αθροίζει, τις συγκρίνει και σας δείχνει ποια αξίζει περισσότερο.</p>
+</div></header>
+
+<style>
+.gating #app{display:none}
+.gate{margin-top:-52px;position:relative}
+.gate .card{box-shadow:0 18px 40px -24px rgba(10,20,40,.5)}
+.gate h2{font-size:24px;margin-bottom:10px}
+.gate p{margin:0 0 16px}
+.gate input{margin:0 0 12px}
+.gate .err{color:var(--bad);font-weight:700;margin:0 0 12px}
+.gate .alt{margin:16px 0 0;font-size:15px}
+.gate .alt a{color:var(--pri);font-weight:800}
+</style>
+<section class="gate wrap" id="gate" hidden><div class="card" id="gateBox" aria-live="polite"></div></section>
+
+<main id="app">
+
+<style>
+.sum{margin-top:-52px;position:relative}
+.total{box-shadow:0 18px 40px -24px rgba(10,20,40,.5)}
+.big{font-weight:800;font-size:clamp(44px,12.5vw,60px);line-height:1;margin:6px 0 6px;letter-spacing:-.02em}
+.bar{position:relative;display:flex;height:16px;margin:16px 0 10px;border-radius:99px;background:var(--track)}
+.bar span{height:100%;transition:width .4s ease}
+#bBook{background:var(--pri);border-radius:99px 0 0 99px}
+#bEst{background:repeating-linear-gradient(135deg,var(--pri) 0 3px,transparent 3px 7px)}
+#bMark{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--gold);border-radius:2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--pri)}
+.legend i.e{background:repeating-linear-gradient(135deg,var(--pri) 0 2px,transparent 2px 4px)}
+.legend i.m{width:3px;background:var(--gold)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.kpis b{display:block;font-size:19px}
+.bad{color:var(--bad)}
+.split{display:grid;gap:12px}
+.split:not(:empty){margin-top:18px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px}
+.sb{grid-column:1/-1;height:8px;border-radius:9px;background:var(--track)}
+.sb i{display:block;height:100%;border-radius:9px;background:var(--pri);transition:width .4s ease}
+.intro{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--gsoft)}
+.intro:empty{display:none}
+.intro p{margin:0 0 12px;font-size:16px}
+</style>
+<section class="sum wrap"><div class="card total" id="total">
+<div class="small" id="meta"></div>
+<div class="small" data-t="estTotal">Εκτιμώμενο συνολικό κόστος</div>
+<div class="big num" id="tot">0 €</div>
+<div class="small" id="bnote"></div>
+<div class="bar" aria-hidden="true"><span id="bBook"></span><span id="bEst"></span><i id="bMark"></i></div>
+<div class="legend small"><span><i></i><span data-t="lgBooked">Κλεισμένα</span></span><span><i class="e"></i><span data-t="lgEst">Εκτίμηση από προσφορές</span></span><span><i class="m"></i><span data-t="lgBudget">Προϋπολογισμός</span></span></div>
+<div class="kpis">
+<div><span class="small" data-t="kBooked">Κλεισμένα</span><b class="num" id="kBook">0 €</b></div>
+<div><span class="small" id="kLeftL">Υπόλοιπο</span><b class="num" id="kLeft">—</b></div>
+<div><span class="small" data-t="kGuest">Ανά καλεσμένο</span><b class="num" id="kGuest">—</b></div>
+</div>
+<div class="split" id="split"></div>
+<div class="intro" id="intro"></div>
+</div></section>
+
+<style>
+.set{margin-top:14px}
+.sec-h{font-size:24px;margin-bottom:14px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.f2 label{display:block;font-size:15px;color:var(--mute);font-weight:700}
+.f2 input{margin-top:6px;color:var(--ink);font-weight:400}
+.f2 .full{grid-column:1/-1}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.seg p{flex-basis:100%;margin:0 0 2px;font-weight:600}
+.seg button{flex:1 1 0;min-height:48px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:700;font-size:15px;white-space:nowrap;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+</style>
+<section class="wrap"><div class="card set">
+<h2 class="sec-h" data-t="setH">Τα στοιχεία του γάμου</h2>
+<div class="f2">
+<label><span data-t="fNames">Ονόματα</span><input id="s-names" autocomplete="off" maxlength="60" data-tp="phNames" placeholder="π.χ. Μαρία & Νίκος"></label>
+<label><span data-t="fDate">Ημερομηνία</span><input id="s-date" type="date"></label>
+<label><span data-t="fArea">Περιοχή</span><input id="s-area" autocomplete="off" maxlength="40" data-tp="phArea" placeholder="π.χ. Θεσσαλονίκη"></label>
+<label><span data-t="fGuests">Καλεσμένοι</span><input id="s-guests" inputmode="numeric" data-tp="phGuests" placeholder="π.χ. 180"></label>
+<label class="full"><span data-t="fBudget">Συνολικός προϋπολογισμός (€)</span><input id="s-budget" inputmode="decimal" data-tp="phBudget" placeholder="π.χ. 25.000"></label>
+</div>
+<div class="seg" id="seg"><p class="small" data-t="modeQ">Όταν προτείνουμε την καλύτερη προσφορά, μετράει περισσότερο</p><button data-m="eco" data-t="mEco">Η τιμή</button><button data-m="bal" data-t="mBal">Ισορροπία</button><button data-m="qual" data-t="mQual">Η ποιότητα</button></div>
+</div></section>
+
+<style>
+.cats{margin-top:28px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:10px;overflow:hidden}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto 24px;gap:4px 12px;align-items:center;width:100%;padding:15px 16px;min-height:68px;background:none;border:0;text-align:left}
+.cn{display:block;font-weight:800;font-size:19px;line-height:1.2}
+.ch b{font-size:17px}
+.chev{width:24px;height:24px;fill:none;stroke:var(--mute);stroke-width:2.2;transition:transform .2s}
+.cat.open>.ch .chev{transform:rotate(180deg)}
+.cat.open>.ch{background:var(--track)}
+.item{border-top:1px solid var(--line)}
+.ih{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:13px 16px;min-height:62px;background:none;border:0;text-align:left}
+.in{font-weight:700;font-size:17px}
+.iv{grid-column:2;grid-row:1/3;font-weight:800;font-size:17px}
+.iv.est{color:var(--mute);font-weight:700}
+.item.done .in::after{content:"";display:inline-block;width:9px;height:9px;margin-left:8px;border-radius:50%;background:var(--gold);vertical-align:2px}
+.item.open{box-shadow:inset 4px 0 0 var(--pri)}
+.ib{padding:2px 12px 18px}
+.tip{margin:2px 0 12px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:15px}
+.tip summary{font-weight:800;cursor:pointer;min-height:28px}
+.tip ul{margin:8px 0 0;padding-left:20px}
+.tip li{margin:4px 0}
+.tip .by{margin:10px 0 0}
+.tip a{color:var(--pri);font-weight:800}
+.unit{display:grid;gap:4px;margin-bottom:6px}
+.chk{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px;font-weight:600}
+.chk input{width:24px;height:24px;min-height:0;accent-color:var(--navy);flex:none}
+.qty{display:grid;grid-template-columns:minmax(0,1fr) 120px;align-items:center;gap:10px;font-size:16px;font-weight:600}
+.qg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:6px}
+.qh{text-align:center;font-weight:800;font-size:14px;padding:10px 0 6px;border-radius:12px 12px 0 0;color:var(--mute)}
+.qh.win{color:var(--gold)}
+.ql{grid-column:1/-1;font-size:15px;color:var(--ink);font-weight:700;padding:12px 2px 5px}
+.qg input,.qg select{padding:9px 6px;text-align:center}
+.qg input[data-k=v]{text-align:left;text-overflow:ellipsis}
+.c.pk input,.c.pk select{border-color:var(--gold);border-width:2px}
+.qh.pk,.qr.pk{background:var(--gsoft)}
+.lk{display:flex;align-items:center;justify-content:center;min-height:44px}
+.lk a{color:var(--pri);font-weight:800;font-size:15px;text-decoration:none;padding:10px 4px}
+.qr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px;font-size:14px;text-align:center;min-height:70px;border-radius:0 0 12px 12px}
+.qr b{font-size:16px}
+.badge{padding:3px 9px;border-radius:99px;background:var(--gold);color:var(--card);font-weight:800;font-size:13px}
+.badge.nv{background:var(--pri);color:var(--onpri)}
+.badge.alt{background:none;border:1.5px solid var(--mute);color:var(--mute)}
+.pkb{width:100%;min-height:48px;margin-top:6px;border-radius:10px;border:1.5px solid var(--pri);background:none;color:var(--pri);font-weight:800;font-size:15px;padding:0 4px}
+.pkb[aria-pressed=true]{background:var(--pri);color:var(--onpri)}
+.note{display:block;margin-top:16px;font-size:15px;font-weight:700}
+.note textarea{margin-top:6px;resize:vertical;font-weight:400}
+.ia{display:flex;justify-content:space-between;gap:10px;margin-top:6px}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px;font-size:15px;padding:0}
+.offs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.chip{min-height:44px;border-radius:99px;border:1.5px dashed var(--mute);background:none;font-size:15px;padding:0 14px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:14px 16px;border-top:1px solid var(--line)}
+</style>
+<section class="wrap cats">
+<h2 class="sec-h" data-t="catsH">Τα έξοδα, ανά κατηγορία</h2>
+<div id="cats"></div>
+</section>
+
+<style>
+.how{margin-top:24px}
+.how summary{font-weight:800;min-height:48px;display:flex;align-items:center;cursor:pointer}
+.how p{margin:4px 0 10px;font-size:16px;color:var(--mute);max-width:40em}
+.tools{padding-block:28px 8px}
+.tools .row{display:flex;flex-wrap:wrap;gap:10px}
+.xfer{margin-top:14px}
+.xfer summary{min-height:48px;display:flex;align-items:center;font-weight:800;cursor:pointer}
+.xfer p{margin:0 0 10px}
+.xfer textarea{margin:10px 0}
+.cta{margin-top:30px;background:var(--navy);color:#fff;padding:40px 0}
+.cta h2{font-size:clamp(26px,7vw,34px);color:#fff;margin-bottom:10px}
+.cta p{color:#d5dcea;margin:0 0 18px;max-width:34em}
+.cta .btn{border-color:#fff;background:#fff;color:var(--navy)}
+.cta .btn[disabled]{opacity:.85}
+.cta .cnote{font-size:14px;color:#b9c3d8;margin:12px 0 0}
+footer{padding:22px 0 48px}
+.toast{position:fixed;left:50%;bottom:20px;z-index:10;transform:translate(-50%,160%);background:var(--ink);color:var(--bg);padding:13px 18px;border-radius:12px;font-size:15px;width:max-content;max-width:min(92vw,440px);transition:transform .25s ease}
+.toast.show{transform:translate(-50%,0)}
+#print{display:none}
+@media print{body>*{display:none!important}#print{display:block!important;white-space:pre-wrap;font:13px/1.55 Manrope,sans-serif;color:#000}}
+</style>
+<section class="wrap">
+<details class="how"><summary data-t="howQ">Πώς βγαίνει η πρόταση;</summary>
+<p data-t="how1"></p>
+<p data-t="how2"></p>
+</details>
+</section>
+
+<section class="wrap tools">
+<h2 class="sec-h" data-t="toolsH">Κρατήστε το και μοιραστείτε το</h2>
+<div class="row"><button class="btn solid" id="t-share">Αντιγραφή σύνοψης</button><button class="btn" id="t-print" data-t="pdf" hidden>Αποθήκευση ως PDF</button></div>
+<p class="small" id="saved"></p>
+<details class="xfer"><summary data-t="xfer">Μεταφορά σε άλλη συσκευή</summary>
+<p class="small" data-t="xferP"></p>
+<button class="btn" id="t-code" data-t="copyCode">Αντιγραφή κωδικού</button>
+<textarea id="t-in" rows="3" data-tp="phCode"></textarea>
+<button class="btn" id="t-imp" data-t="loadCode">Φόρτωση κωδικού</button>
+</details>
+<div class="row" id="refRow" hidden style="margin-top:14px"><button class="btn" id="t-ref" data-t="refBtn">Στείλτε τον οδηγό σε φίλους που παντρεύονται</button></div>
+<button class="lnk" id="t-reset">Διαγραφή όλων και νέα αρχή</button>
+</section>
+
+<section class="cta" id="cta"><div class="wrap">
+<h2 data-t="ctaH">Μία από τις τρεις προσφορές DJ, από την Amaze DJs</h2>
+<p data-t="ctaP"></p>
+<div id="ctaAct"></div>
+</div></section>
+</main>
+
+<footer class="wrap small" data-t="foot"></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<pre id="print"></pre>
+
+<script>
+{
+const CONFIG=window.WBG||{opsUrl:'',formUrl:{},requestUrl:'https://amazedjs.gr'};
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T={
+el:{title:'Η κοστολόγηση του γάμου σας',lead:'Γράψτε έως τρεις προσφορές για κάθε έξοδο. Το εργαλείο τις αθροίζει, τις συγκρίνει και σας δείχνει ποια αξίζει περισσότερο.',
+estLabel:'Εκτίμηση',estTotal:'Εκτιμώμενο συνολικό κόστος',ofBudget:b=>`από προϋπολογισμό ${b}`,noBudget:'Γράψτε παρακάτω τον προϋπολογισμό σας για να βλέπετε πόσα σας μένουν.',
+lgBooked:'Κλεισμένα',lgEst:'Εκτίμηση από προσφορές',lgBudget:'Προϋπολογισμός',kBooked:'Κλεισμένα',kLeft:'Υπόλοιπο',kOver:'Υπέρβαση',kGuest:'Ανά καλεσμένο',
+days:n=>`σε ${n} ημέρες`,today:'σήμερα',guests:n=>`${n} καλεσμένοι`,
+introStart:'<b>Ξεκινήστε από ένα έξοδο.</b> Ανοίξτε το, γράψτε τις προσφορές που πήρατε και πατήστε «Κλείσαμε» όταν αποφασίσετε.',demoBtn:'Δείτε ένα παράδειγμα',
+introDemo:'Βλέπετε παράδειγμα με φανταστικά ονόματα και τιμές, στον χώρο, στο catering, στον φωτογράφο και στον DJ.',clearDemo:'Καθαρισμός παραδείγματος',
+setH:'Τα στοιχεία του γάμου',fNames:'Ονόματα',fDate:'Ημερομηνία',fArea:'Περιοχή',fGuests:'Καλεσμένοι',fBudget:'Συνολικός προϋπολογισμός (€)',
+phNames:'π.χ. Μαρία & Νίκος',phArea:'π.χ. Θεσσαλονίκη',phGuests:'π.χ. 180',phBudget:'π.χ. 25.000',
+modeQ:'Όταν προτείνουμε την καλύτερη προσφορά, μετράει περισσότερο',mEco:'Η τιμή',mBal:'Ισορροπία',mQual:'Η ποιότητα',catsH:'Τα έξοδα, ανά κατηγορία',
+noQuotes:'Χωρίς προσφορές ακόμα',booked:'Κλείστηκε',nQuotes:n=>n===1?'1 προσφορά':`${n} προσφορές`,rec:l=>`πρόταση ${l}`,noQty:'λείπει ο αριθμός ατόμων',
+withQ:(a,b)=>`${a} από ${b} με προσφορές`,nBooked:n=>`${n} κλεισμένα`,nItems:n=>`${n} έξοδα`,
+tipDj:'Τι να ρωτήσετε κάθε DJ',tip:'Πριν κλείσετε',djBy:'Συμβουλές από την Amaze DJs. Θέλετε μία ακόμα προσφορά για σύγκριση;',djLink:'Ζητήστε τη από εμάς',
+perUnit:'Η τιμή είναι ανά άτομο ή τεμάχιο',qty:'Πόσα άτομα ή τεμάχια;',phQty:'π.χ. 150',offer:'Προσφορά',L:['Α','Β','Γ'],
+rVendor:'Επαγγελματίας',phVendor:'Όνομα',rMaps:'Κριτικές στο Google Maps',open:'Άνοιγμα',rPrice:'Τιμή (€)',rPriceU:'Τιμή ανά άτομο ή τεμάχιο (€)',rStars:'Αστέρια στο Google (έως 5)',rCount:'Πλήθος κριτικών',rImp:'Η δική σας εντύπωση',
+score:'Βαθμός',bBooked:'Κλείστηκε',bRec:'Πρόταση',bCheap:'Φθηνότερη',setQty:'Ορίστε άτομα',pick:'Κλείσαμε',picked:'✓ Κλείστηκε',
+notes:'Σημειώσεις',phNotes:'Τι περιλαμβάνει κάθε προσφορά, προκαταβολές, προθεσμίες',notNeeded:'Δεν το χρειαζόμαστε',del:'Διαγραφή',offs:'Δεν χρειάζονται:',phAdd:'Προσθέστε άλλο έξοδο',add:'Προσθήκη',
+needPrice:'Γράψτε πρώτα την τιμή αυτής της προσφοράς.',howQ:'Πώς βγαίνει η πρόταση;',
+how1:'Κάθε προσφορά παίρνει βαθμό έως 100. Μετράνε τρία πράγματα: η τιμή (η φθηνότερη παίρνει όλους τους πόντους), τα αστέρια στο Google, που μετράνε λιγότερο όταν οι κριτικές είναι λίγες, και η δική σας εντύπωση από τη συνάντηση και την επικοινωνία.',
+how2:'Με «Η τιμή» η τιμή μετράει 60%, με «Ισορροπία» 40% και με «Η ποιότητα» 20%. Ό,τι δεν συμπληρώσετε μετράει ουδέτερα. Η πρόταση είναι οδηγός. Την απόφαση την παίρνετε εσείς πατώντας «Κλείσαμε».',
+toolsH:'Κρατήστε το και μοιραστείτε το',share:'Αποστολή σύνοψης',copySum:'Αντιγραφή σύνοψης',pdf:'Αποθήκευση ως PDF',
+savedOk:'Όλα αποθηκεύονται αυτόματα σε αυτή τη συσκευή.',savedNo:'Η αυτόματη αποθήκευση δεν είναι διαθέσιμη εδώ. Χρησιμοποιήστε τη «Μεταφορά σε άλλη συσκευή» για να κρατήσετε τα στοιχεία σας.',
+xfer:'Μεταφορά σε άλλη συσκευή',xferP:'Αντιγράψτε τον κωδικό, στείλτε τον στο ταίρι σας ή στον εαυτό σας και επικολλήστε τον εδώ, στην άλλη συσκευή.',copyCode:'Αντιγραφή κωδικού',phCode:'Επικολλήστε εδώ τον κωδικό',loadCode:'Φόρτωση κωδικού',
+reset:'Διαγραφή όλων και νέα αρχή',resetSure:'Σίγουρα; Πατήστε ξανά για διαγραφή',resetDone:'Ξεκινήσατε από την αρχή.',
+copiedSum:'Η σύνοψη αντιγράφηκε. Επικολλήστε τη σε Viber, WhatsApp ή email.',copiedCode:'Ο κωδικός αντιγράφηκε.',copyFail:'Ο browser δεν επέτρεψε την αντιγραφή.',loaded:'Τα στοιχεία φορτώθηκαν.',badCode:'Ο κωδικός δεν αναγνωρίστηκε. Αντιγράψτε τον ξανά ολόκληρο.',
+ctaH:'Μία από τις τρεις προσφορές DJ, από την Amaze DJs',ctaP:'Ζητήστε μας αναλυτική πρόταση με όσα περιλαμβάνονται, για να τη βάλετε δίπλα στις άλλες και να συγκρίνετε δίκαια.',
+ctaBtn:'Ζητήστε προσφορά',ctaNote:'Με το πάτημα στέλνουμε στην Amaze DJs μόνο ημερομηνία, περιοχή, καλεσμένους και προϋπολογισμό. Η πρόταση έρχεται στο email σας.',
+ctaSent:'Η πρότασή σας ετοιμάζεται και θα έρθει στο email σας.',ctaSentBtn:'✓ Η προσφορά ζητήθηκε',ctaSending:'Αποστολή…',ctaErr:'Κάτι δεν πήγε καλά. Δοκιμάστε ξανά σε λίγο.',
+foot:'Ό,τι γράφετε εδώ μένει μόνο σε αυτή τη συσκευή, εκτός αν ζητήσετε προσφορά. Δωρεάν εργαλείο από την Amaze DJs.',
+sumTitle:'Κοστολόγηση γάμου',sumEst:(e,b)=>`Εκτίμηση: ${e} (κλεισμένα ${b})`,sumBudget:'Προϋπολογισμός',sumLeft:'υπόλοιπο',sumOver:'υπέρβαση',sBooked:'κλείστηκε',sRec:'πρόταση',sOffer:'προσφορά',
+sumFoot:'Με το δωρεάν εργαλείο κοστολόγησης της Amaze DJs · amazedjs.gr',sumFootRef:'Ζητήστε κι εσείς τον δωρεάν οδηγό κοστολόγησης της Amaze DJs:',
+gLoading:'Φορτώνουμε τον οδηγό σας…',gNoH:'Ο οδηγός κοστολόγησης είναι προσωπικός',gNoP:'Συμπληρώστε τη σύντομη φόρμα και θα σας στείλουμε αμέσως στο email τον δικό σας οδηγό, δωρεάν.',gNoBtn:'Θέλω τον δικό μου οδηγό',
+gBadP:'Αυτός ο σύνδεσμος δεν είναι ενεργός. Ζητήστε τον δικό σας οδηγό, δωρεάν, με τη σύντομη φόρμα.',gVerH:'Επιβεβαίωση σε νέα συσκευή',gVerP:'Γράψτε το email με το οποίο ζητήσατε τον οδηγό. Χρειάζεται μία φορά σε κάθε συσκευή.',
+gEmail:'Email',gVerBtn:'Συνέχεια',gWrong:'Το email δεν ταιριάζει με αυτόν τον οδηγό.',gLocked:'Πολλές προσπάθειες. Δοκιμάστε ξανά σε μία ώρα.',gNotYours:'Δεν είναι δικός σας ο οδηγός;',gNotYoursLink:'Ζητήστε τον δικό σας, δωρεάν',
+gErrP:'Δεν μπορέσαμε να συνδεθούμε. Ελέγξτε το internet και δοκιμάστε ξανά.',gRetry:'Ξαναδοκιμή',refBtn:'Στείλτε τον οδηγό σε φίλους που παντρεύονται',refText:'Οργανώνετε γάμο; Αυτός ο δωρεάν οδηγός κοστολόγησης της Amaze DJs βοηθάει πολύ:',refCopied:'Ο σύνδεσμος αντιγράφηκε. Στείλτε τον σε όποιον παντρεύεται.',langBtn:'EN',langAria:'English',demo:['Κτήμα','Catering','Studio','DJ']},
+en:{title:'Your wedding budget',lead:'Add up to three quotes for every expense. The tool adds them up, compares them and shows you which one is the best value.',
+estLabel:'Estimate',estTotal:'Estimated total cost',ofBudget:b=>`out of a ${b} budget`,noBudget:'Enter your budget below to see how much you have left.',
+lgBooked:'Booked',lgEst:'Estimate from quotes',lgBudget:'Budget',kBooked:'Booked',kLeft:'Left',kOver:'Over',kGuest:'Per guest',
+days:n=>`in ${n} days`,today:'today',guests:n=>`${n} guests`,
+introStart:'<b>Start with one expense.</b> Open it, enter the quotes you received and tap “Booked” once you decide.',demoBtn:'See an example',
+introDemo:'You are looking at an example with made-up names and prices for the venue, catering, photographer and DJ.',clearDemo:'Clear the example',
+setH:'Your wedding details',fNames:'Names',fDate:'Date',fArea:'Area',fGuests:'Guests',fBudget:'Total budget (€)',
+phNames:'e.g. Maria & Nick',phArea:'e.g. Santorini',phGuests:'e.g. 120',phBudget:'e.g. 25,000',
+modeQ:'When we suggest the best quote, what matters most',mEco:'Price',mBal:'Balance',mQual:'Quality',catsH:'Expenses by category',
+noQuotes:'No quotes yet',booked:'Booked',nQuotes:n=>n===1?'1 quote':`${n} quotes`,rec:l=>`suggested ${l}`,noQty:'guest count missing',
+withQ:(a,b)=>`${a} of ${b} with quotes`,nBooked:n=>`${n} booked`,nItems:n=>`${n} expenses`,
+tipDj:'What to ask every DJ',tip:'Before you book',djBy:'Tips from Amaze DJs. Want one more quote to compare?',djLink:'Ask us for one',
+perUnit:'Price is per person or per piece',qty:'How many people or pieces?',phQty:'e.g. 150',offer:'Quote',L:['A','B','C'],
+rVendor:'Vendor',phVendor:'Name',rMaps:'Reviews on Google Maps',open:'Open',rPrice:'Price (€)',rPriceU:'Price per person or piece (€)',rStars:'Google stars (up to 5)',rCount:'Number of reviews',rImp:'Your own impression',
+score:'Score',bBooked:'Booked',bRec:'Suggested',bCheap:'Cheapest',setQty:'Set guests',pick:'Book this',picked:'✓ Booked',
+notes:'Notes',phNotes:'What each quote includes, deposits, deadlines',notNeeded:'We don’t need this',del:'Delete',offs:'Not needed:',phAdd:'Add another expense',add:'Add',
+needPrice:'Enter the price of this quote first.',howQ:'How is the suggestion made?',
+how1:'Each quote gets a score out of 100. Three things count: the price (the cheapest gets full marks), the Google stars, which count less when there are only a few reviews, and your own impression from meeting and talking to them.',
+how2:'With “Price” the price counts 60%, with “Balance” 40% and with “Quality” 20%. Anything you leave blank counts as neutral. The suggestion is a guide. You decide by tapping “Book this”.',
+toolsH:'Keep it and share it',share:'Send summary',copySum:'Copy summary',pdf:'Save as PDF',
+savedOk:'Everything is saved automatically on this device.',savedNo:'Automatic saving is not available here. Use “Move to another device” to keep your details.',
+xfer:'Move to another device',xferP:'Copy the code, send it to your partner or yourself and paste it here on the other device.',copyCode:'Copy code',phCode:'Paste the code here',loadCode:'Load code',
+reset:'Clear everything and start over',resetSure:'Sure? Tap again to clear',resetDone:'You are starting fresh.',
+copiedSum:'Summary copied. Paste it into WhatsApp, Viber or an email.',copiedCode:'Code copied.',copyFail:'The browser did not allow copying.',loaded:'Your details are loaded.',badCode:'The code was not recognised. Copy the whole code again.',
+ctaH:'One of your three DJ quotes, from Amaze DJs',ctaP:'Ask us for a detailed proposal listing everything included, so you can set it next to the others and compare fairly.',
+ctaBtn:'Request a quote',ctaNote:'Tapping sends Amaze DJs only your date, area, guest count and budget. The proposal arrives in your email.',
+ctaSent:'Your proposal is being prepared and will arrive in your email.',ctaSentBtn:'✓ Quote requested',ctaSending:'Sending…',ctaErr:'Something went wrong. Please try again shortly.',
+foot:'What you enter stays on this device only, unless you request a quote. A free tool by Amaze DJs.',
+sumTitle:'Wedding budget',sumEst:(e,b)=>`Estimate: ${e} (booked ${b})`,sumBudget:'Budget',sumLeft:'left',sumOver:'over',sBooked:'booked',sRec:'suggested',sOffer:'quote',
+sumFoot:'Made with the free wedding budget tool by Amaze DJs · amazedjs.gr',sumFootRef:'Get your own free wedding budget guide from Amaze DJs:',
+gLoading:'Loading your guide…',gNoH:'This budget guide is personal',gNoP:'Fill in the short form and we will email you your own guide right away, free.',gNoBtn:'Get my own guide',
+gBadP:'This link is not active. Get your own guide, free, with the short form.',gVerH:'Confirm on a new device',gVerP:'Enter the email you used to request the guide. You only need to do this once on each device.',
+gEmail:'Email',gVerBtn:'Continue',gWrong:'This email does not match this guide.',gLocked:'Too many attempts. Please try again in an hour.',gNotYours:'Not your guide?',gNotYoursLink:'Get your own, free',
+gErrP:'We could not connect. Check your internet and try again.',gRetry:'Try again',refBtn:'Send the guide to friends who are getting married',refText:'Planning a wedding? This free budget guide from Amaze DJs really helps:',refCopied:'Link copied. Send it to anyone getting married.',langBtn:'ΕΛ',langAria:'Ελληνικά',demo:['Venue','Caterer','Studio','DJ']}
+};
+const CATS=[
+{id:'teleti',n:['Τελετή','Ceremony'],i:[['naos','Ναός ή δημαρχείο','Church or town hall'],['adeia','Άδεια γάμου & έγγραφα','Marriage licence & documents'],['psaltis','Ψάλτης / χορωδία','Chanter / choir'],['stol1','Στολισμός τελετής','Ceremony decoration'],['labades','Λαμπάδες','Wedding candles (lambades)'],['stefana','Στέφανα','Wedding crowns (stefana)'],['koufeta','Κουφέτα, ρύζι, ροδοπέταλα','Koufeta, rice, petals']]},
+{id:'dexiosi',n:['Δεξίωση','Reception'],i:[['xoros','Χώρος δεξίωσης','Reception venue'],['catering','Φαγητό / catering','Food / catering',1],['pota','Ποτά / open bar','Drinks / open bar',1],['tourta','Γαμήλια τούρτα','Wedding cake'],['glyka','Γλυκά / sweet table','Sweets / dessert table'],['stol2','Στολισμός δεξίωσης','Reception decoration'],['exopl','Ενοικίαση εξοπλισμού (τέντες, τραπέζια)','Equipment hire (tents, tables)']]},
+{id:'mousiki',n:['Μουσική & διασκέδαση','Music & entertainment'],i:[['dj','DJ','DJ'],['live','Ζωντανή μουσική / ορχήστρα','Live music / band'],['ixos','Ήχος & φωτισμός χώρου','Venue sound & lighting'],['efe','Εφέ: χαμηλός καπνός, σπινθήρες, πυροτεχνήματα','Effects: low fog, cold sparks, fireworks'],['booth','Photo booth','Photo booth'],['paidia','Animateur / παιδική απασχόληση','Kids’ entertainment']]},
+{id:'foto',n:['Φωτογραφία & βίντεο','Photo & video'],i:[['fotografos','Φωτογράφος','Photographer'],['video','Βιντεογράφος','Videographer'],['drone','Drone','Drone'],['album','Άλμπουμ','Album'],['nextday','Pre-wedding / next day','Pre-wedding / next-day shoot']]},
+{id:'nyfi',n:['Νύφη','Bride'],i:[['nyfiko','Νυφικό','Wedding dress'],['nyfiax','Παπούτσια & αξεσουάρ','Shoes & accessories'],['mallia','Μαλλιά & μακιγιάζ','Hair & make-up'],['anthod','Νυφική ανθοδέσμη','Bridal bouquet']]},
+{id:'gampros',n:['Γαμπρός','Groom'],i:[['kost','Κοστούμι','Suit'],['gampax','Παπούτσια & αξεσουάρ','Shoes & accessories'],['kour','Κουρείο & περιποίηση','Barber & grooming']]},
+{id:'xartika',n:['Προσκλητήρια & μπομπονιέρες','Invitations & favours'],i:[['proskl','Προσκλητήρια','Invitations',1],['bobon','Μπομπονιέρες','Wedding favours (bomboniere)',1],['std','Save the date / ιστοσελίδα γάμου','Save the date / wedding website'],['euxol','Ευχολόγιο & πλάνο τραπεζιών','Guest book & seating plan']]},
+{id:'veres',n:['Βέρες & κοσμήματα','Rings & jewellery'],i:[['veres','Βέρες','Wedding rings'],['kosm','Κόσμημα νύφης','Bridal jewellery']]},
+{id:'metak',n:['Μετακινήσεις & διαμονή','Transport & accommodation'],i:[['amaxi','Νυφικό αυτοκίνητο','Wedding car'],['metafora','Μεταφορά καλεσμένων','Guest transport'],['diam','Διαμονή (σουίτα, καλεσμένοι)','Accommodation (suite, guests)']]},
+{id:'prin',n:['Πριν & μετά τον γάμο','Before & after the wedding'],i:[['krevati','Στρώσιμο κρεβατιού','Bed-making ritual (krevati)'],['bach','Bachelor / bachelorette','Bachelor / bachelorette'],['welcome','Welcome party / brunch','Welcome party / brunch'],['taxidi','Ταξίδι του μέλιτος','Honeymoon']]},
+{id:'loipa',n:['Λοιπά','Other'],i:[['planner','Wedding planner / συντονισμός','Wedding planner / coordination'],['koump','Δώρα κουμπάρων & παράνυμφων','Gifts for koumbaroi & bridal party'],['filod','Φιλοδωρήματα','Tips & gratuities'],['aprov','Απρόβλεπτα','Contingency']]}
+];
+const TIPS={
+naos:{el:['Ποιο είναι το επίσημο τέλος του ναού και τι άλλο χρεώνεται (ψάλτης, χαλί, στολισμός);','Ποιες ώρες είναι ελεύθερες την ημέρα σας;','Ποια έγγραφα θέλει η άδεια γάμου και πόσο νωρίς πρέπει να κατατεθούν;'],en:['What is the official church fee, and what else is charged (chanter, carpet, decoration)?','Which times are free on your date?','Which documents does the marriage licence need, and how early must they be filed?']},
+xoros:{el:['Ποιος είναι ο ελάχιστος αριθμός ατόμων;','Μέχρι τι ώρα επιτρέπεται η μουσική;','Τι περιλαμβάνεται: τραπέζια, λευκά είδη, φωτισμός, στολισμός;','Υπάρχει εναλλακτικό σενάριο αν βρέξει;','Πόση είναι η προκαταβολή και ποιοι οι όροι ακύρωσης;'],en:['What is the minimum number of guests?','Until what time is music allowed?','What is included: tables, linen, lighting, decoration?','Is there a plan B if it rains?','How big is the deposit and what are the cancellation terms?']},
+catering:{el:['Τι ακριβώς περιλαμβάνει το μενού ανά άτομο;','Πώς χρεώνονται τα παιδιά και τα γεύματα των συνεργατών (φωτογράφος, DJ);','Γίνεται δοκιμή μενού;','Πότε κλειδώνει ο τελικός αριθμός ατόμων;'],en:['What exactly does the per-person menu include?','How are children and vendor meals (photographer, DJ) charged?','Is there a menu tasting?','When is the final guest count locked?']},
+pota:{el:['Ανοιχτό μπαρ ή χρέωση ανά φιάλη;','Για πόσες ώρες ισχύει το open bar;','Περιλαμβάνονται barmen, πάγος και ποτήρια;'],en:['Open bar or charged per bottle?','For how many hours does the open bar run?','Are bartenders, ice and glasses included?']},
+dj:{el:['Πόσες ώρες περιλαμβάνει η τιμή και πόσο κοστίζει κάθε επιπλέον ώρα;','Ο ήχος και ο φωτισμός είναι κατάλληλοι για τον χώρο και τον αριθμό των καλεσμένων σας;','Υπάρχει εφεδρικός εξοπλισμός αν κάτι χαλάσει την ώρα του γάμου;','Καλύπτεται και η τελετή ή το welcome με ξεχωριστό ηχείο και μικρόφωνο;','Θα κάνετε συνάντηση για τη μουσική πριν τον γάμο;','Ποια extras υπάρχουν (χαμηλός καπνός, σπινθήρες, φωτισμός χώρου) και πόσο κοστίζουν;','Υπογράφεται συμφωνητικό με όλα τα παραπάνω;'],en:['How many hours does the price include, and what does each extra hour cost?','Are the sound and lighting right for your venue and guest count?','Is there backup equipment if something fails during the wedding?','Is the ceremony or welcome covered with a separate speaker and microphone?','Will you meet to plan the music before the wedding?','Which extras are offered (low fog, cold sparks, venue lighting) and what do they cost?','Is there a signed contract covering all of the above?']},
+live:{el:['Ποια είναι η σύνθεση της ορχήστρας και πόσες ώρες παίζει;','Τι μουσική ακούγεται στα διαλείμματα;','Περιλαμβάνεται ηχητική κάλυψη;'],en:['What is the band line-up and how many hours do they play?','What music plays during the breaks?','Is sound reinforcement included?']},
+fotografos:{el:['Από ποια ώρα ξεκινά η κάλυψη (προετοιμασία νύφης και γαμπρού) και μέχρι πότε;','Πόσες επεξεργασμένες φωτογραφίες θα πάρετε και σε πόσο καιρό;','Περιλαμβάνεται άλμπουμ;','Θα υπάρχει δεύτερος φωτογράφος;'],en:['From what time does coverage start (bride and groom getting ready) and until when?','How many edited photos will you get, and how soon?','Is an album included?','Will there be a second photographer?']},
+video:{el:['Τι διάρκεια έχει η ταινία και υπάρχει σύντομο highlights;','Περιλαμβάνεται drone;','Γράφεται καθαρός ήχος από όρκους και ομιλίες;','Σε πόσο καιρό γίνεται η παράδοση;'],en:['How long is the film, and is there a short highlights edit?','Is drone footage included?','Is clean audio recorded for vows and speeches?','How long until delivery?']},
+nyfiko:{el:['Περιλαμβάνονται πρόβες και μεταποιήσεις;','Πόσος χρόνος χρειάζεται μέχρι να είναι έτοιμο;','Αγορά ή ενοικίαση;'],en:['Are fittings and alterations included?','How long until it is ready?','Buy or rent?']},
+mallia:{el:['Γίνεται δοκιμαστικό και χρεώνεται;','Έρχονται στο σπίτι ή στο ξενοδοχείο σας και με τι επιβάρυνση;','Τι τιμή έχουν για μητέρες, κουμπάρα και παράνυμφους;'],en:['Is there a trial, and is it charged?','Do they come to your home or hotel, and at what extra cost?','What do they charge for mothers, maid of honour and bridesmaids?']},
+stol1:{el:['Ποια λουλούδια είναι στην εποχή τους την ημερομηνία σας;','Μπορεί ο στολισμός της εκκλησίας να μεταφερθεί στη δεξίωση;','Ποιος μαζεύει τον στολισμό και πότε;'],en:['Which flowers are in season on your date?','Can the church decoration be moved to the reception?','Who clears the decoration, and when?']},
+stol2:{el:['Ποια λουλούδια είναι στην εποχή τους την ημερομηνία σας;','Περιλαμβάνονται κεριά, φωτισμός και λευκά είδη;','Ποιος μαζεύει τον στολισμό και πότε;'],en:['Which flowers are in season on your date?','Are candles, lighting and linen included?','Who clears the decoration, and when?']},
+proskl:{el:['Υπολογίστε περίπου ένα ανά οικογένεια ή ζευγάρι, όχι ανά καλεσμένο.','Ποια είναι η ελάχιστη ποσότητα και ο χρόνος παράδοσης;'],en:['Count roughly one per family or couple, not one per guest.','What is the minimum order and delivery time?']},
+bobon:{el:['Ποια είναι η ελάχιστη ποσότητα και ο χρόνος παράδοσης;','Μπορείτε να δείτε δείγμα πριν παραγγείλετε;'],en:['What is the minimum order and delivery time?','Can you see a sample before ordering?']},
+planner:{el:['Πλήρης οργάνωση ή μόνο συντονισμός της ημέρας;','Σταθερή αμοιβή ή ποσοστό;','Παίρνει προμήθεια από τους συνεργάτες που προτείνει;'],en:['Full planning or on-the-day coordination only?','Fixed fee or a percentage?','Do they take commission from the vendors they recommend?']},
+metafora:{el:['Πόσες θέσεις, πόσα δρομολόγια και πόσες ώρες αναμονής περιλαμβάνονται;'],en:['How many seats, trips and hours of waiting are included?']},
+aprov:{el:['Κρατήστε ένα 5–10% του προϋπολογισμού για ό,τι προκύψει την τελευταία στιγμή.'],en:['Keep 5–10% of the budget for last-minute surprises.']}
+};
+const DEMO={xoros:{k:0,q:[['Α','3.500','4,7','212','4'],['Β','2.800','4,4','96','3'],['Γ','4.200','4,9','31','5']]},catering:{k:1,pu:true,q:[['Α','48','4,6','180','4'],['Β','42','4,2','64','3']]},fotografos:{k:2,pick:0,q:[['Α','1.400','4,9','140','5'],['Β','1.100','4,8','22','4'],['Γ','900','4,3','15','3']]},dj:{k:3,q:[['Α','900','4,9','85','5'],['Β','650','4,5','18','3']]}};
+const W={eco:[.6,.2,.2],bal:[.4,.3,.3],qual:[.2,.4,.4]};
+const LOC={el:'el-GR',en:'en-IE'};
+const KEY='amazedjs-kostologisi-v1';
+const pNum=v=>{v=String(v??'').replace(/[€\s]/g,'');if(!v)return 0;
+ if(v.includes(',')&&v.includes('.')){const dec=v[Math.max(v.lastIndexOf(','),v.lastIndexOf('.'))];v=v.split(dec===','?'.':',').join('').replace(',','.')}
+ else{const sp=v.includes(',')?',':v.includes('.')?'.':'';if(sp){const p=v.split(sp);v=p.length>2||p[1].length===3?p.join(''):p.join('.')}}
+ const n=parseFloat(v);return n>0&&isFinite(n)?n:0};
+const pInt=v=>{const n=parseInt(String(v??'').replace(/\D/g,''),10);return n>0?n:0};
+const rNum=v=>{const n=parseFloat(String(v??'').replace(',','.'));return n>0&&n<=5?n:0};
+const clamp=x=>Math.max(0,Math.min(1,x));
+const daysTo=d=>{const [y,m,dd]=String(d||'').split('-').map(Number);if(!y||!m||!dd)return null;const n=new Date();return Math.round((new Date(y,m-1,dd)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+const ITEM={};CATS.forEach(c=>c.i.forEach(([id,el,en,pu])=>ITEM[id]={id,n:{el,en},pu:!!pu,cat:c.id}));
+const blank=()=>({names:'',date:'',area:'',guests:'',budget:'',mode:'bal',items:{},custom:{},demo:null,lang:'',lead:'',prefilled:'',requested:'',dev:'',verified:'',ref:''});
+let S=blank();
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'&&d.items)S={...blank(),...d}}catch(e){}
+const qs=(()=>{try{return new URLSearchParams(location.search)}catch(e){return new URLSearchParams()}})();
+const urlLead=String(qs.get('lead')||'').replace(/[^\w-]/g,'').slice(0,80);
+if(urlLead&&urlLead!==S.lead){S.lead=urlLead;S.verified='';S.prefilled='';S.requested='';S.ref=''}
+if(!S.dev)S.dev=(()=>{try{return crypto.randomUUID()}catch(e){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)}})();
+const KEEP=['lang','lead','prefilled','requested','dev','verified','ref'];
+let lang=T[qs.get('lang')]?qs.get('lang'):T[S.lang]?S.lang:/^el\b/i.test(navigator.language||'')?'el':'en';
+let t=T[lang],NF;
+const fmt=n=>NF.format(Math.round(n));
+const dShow=d=>{const [y,m,dd]=String(d||'').split('-').map(Number);return y&&m&&dd?new Intl.DateTimeFormat(LOC[lang],{day:'numeric',month:'short',year:'numeric'}).format(new Date(y,m-1,dd)):''};
+const ui={cats:new Set(['dexiosi']),items:new Set()};
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const gated=!!CONFIG.opsUrl;
+const live=()=>gated&&!!S.lead&&S.verified===S.lead;
+const formLink=()=>{const u=(CONFIG.formUrl||{})[lang]||CONFIG.requestUrl;return u+(S.ref&&live()?(u.includes('?')?'&':'?')+'ref='+encodeURIComponent(S.ref):'')};
+const nm=i=>i.custom?i.n:i.n[lang];
+
+function cats(){return CATS.map(c=>({id:c.id,n:c.n[lang==='el'?0:1],items:[...c.i.map(x=>ITEM[x[0]]),...(S.custom[c.id]||[]).map(([id,n])=>({id,n,pu:false,cat:c.id,custom:true}))]}))}
+function st(id){let s=S.items[id];if(!s)s=S.items[id]={q:[{},{},{}],pick:-1,pu:!!(ITEM[id]&&ITEM[id].pu)};if(!Array.isArray(s.q))s.q=[];while(s.q.length<3)s.q.push({});if(s.pick==null)s.pick=-1;return s}
+function lean(){const o={...S,items:{}};for(const [id,s] of Object.entries(S.items)){const d=!!(ITEM[id]&&ITEM[id].pu);if(s.off||s.note||s.qty||s.pick>=0||s.pu!==d||s.q.some(q=>q&&Object.values(q).some(v=>v)))o.items[id]=s}return o}
+
+function calc(id){
+ const s=st(id),unit=s.pu?(pInt(s.qty)||pInt(S.guests)):1;
+ const q=s.q.map((x,i)=>({i,p:pNum(x.p),r:rNum(x.r),n:pInt(x.n),im:+x.i||0})).filter(x=>x.p>0);
+ let best=-1,cheap=-1;const sc={};
+ if(q.length>1){
+  const min=Math.min(...q.map(x=>x.p)),w=W[S.mode]||W.bal;let bs=-1,bp=0;
+  cheap=q.find(x=>x.p===min).i;
+  for(const x of q){const rs=x.r?clamp(((x.r*x.n+4.2*5)/(x.n+5)-3.5)/1.5):.5,is=x.im?(x.im-1)/4:.5,v=Math.round(100*(w[0]*min/x.p+w[1]*rs+w[2]*is));sc[x.i]=v;if(v>bs||(v===bs&&x.p<bp)){bs=v;bp=x.p;best=x.i}}
+ }else if(q.length)best=q[0].i;
+ const pk=s.pick>=0&&pNum((s.q[s.pick]||{}).p)>0?s.pick:-1,ref=pk>=0?pk:best,val=ref>=0?pNum(s.q[ref].p)*unit:0;
+ return {unit,n:q.length,best,cheap,sc,pk,val,booked:pk>=0?val:0};
+}
+function totals(){let est=0,book=0;const per={};for(const c of cats()){let s=0;for(const i of c.items){const x=S.items[i.id];if(!x||x.off)continue;const k=calc(i.id);s+=k.val;book+=k.booked}per[c.id]=s;est+=s}return {est,book,per}}
+
+function itemHTML(i){
+ const id=i.id,s=st(id),open=ui.items.has(id),G=pInt(S.guests),L=t.L;
+ let h=`<div class="item${open?' open':''}" id="i-${id}" data-id="${id}"><button class="ih" data-act="item" data-id="${id}" aria-expanded="${open}"><span class="in">${esc(nm(i))}</span><b class="iv num" id="iv-${id}"></b><span class="is small" id="is-${id}"></span></button>`;
+ if(!open)return h+'</div>';
+ h+='<div class="ib">';
+ const tips=TIPS[id]&&TIPS[id][lang];
+ if(tips){const dj=id==='dj',lk=live()?`<a href="#cta">${t.djLink}</a>`:`<a href="${CONFIG.requestUrl}" target="_blank" rel="noopener">${t.djLink} ↗</a>`;
+  h+=`<details class="tip"${dj?' open':''}><summary>${dj?t.tipDj:t.tip}</summary><ul>${tips.map(x=>`<li>${x}</li>`).join('')}</ul>${dj?`<p class="by">${t.djBy} ${lk}</p>`:''}</details>`}
+ h+=`<div class="unit"><label class="chk"><input type="checkbox" data-k="pu" data-id="${id}"${s.pu?' checked':''}>${t.perUnit}</label>${s.pu?`<label class="qty">${t.qty}<input data-k="qty" data-id="${id}" inputmode="numeric" value="${esc(s.qty||'')}" placeholder="${G||t.phQty}"></label>`:''}</div>`;
+ const row=(lb,k,at,ph)=>`<div class="ql">${lb}</div>`+[0,1,2].map(c=>`<div class="c" data-c="${c}"><input data-id="${id}" data-q="${c}" data-k="${k}" ${at} value="${esc(s.q[c][k]||'')}" placeholder="${ph}" aria-label="${lb}, ${t.offer} ${L[c]}"></div>`).join('');
+ h+=`<div class="qg" id="qg-${id}">`+[0,1,2].map(c=>`<div class="qh" data-c="${c}">${t.offer} ${L[c]}</div>`).join('');
+ h+=row(t.rVendor,'v','autocomplete="off" maxlength="60"',t.phVendor);
+ h+=`<div class="ql">${t.rMaps}</div>`+[0,1,2].map(c=>`<div class="lk" id="lk-${id}-${c}"></div>`).join('');
+ h+=row(s.pu?t.rPriceU:t.rPrice,'p','inputmode="decimal"','€');
+ h+=row(t.rStars,'r','inputmode="decimal"','0–5');
+ h+=row(t.rCount,'n','inputmode="numeric"','—');
+ h+=`<div class="ql">${t.rImp}</div>`+[0,1,2].map(c=>`<div class="c" data-c="${c}"><select data-id="${id}" data-q="${c}" data-k="i" aria-label="${t.rImp}, ${t.offer} ${L[c]}"><option value="">—</option>${[1,2,3,4,5].map(v=>`<option value="${v}"${String(s.q[c].i)===String(v)?' selected':''}>${v} ★</option>`).join('')}</select></div>`).join('');
+ h+=[0,1,2].map(c=>`<div class="qr" data-c="${c}" id="qr-${id}-${c}"></div>`).join('');
+ h+=[0,1,2].map(c=>`<div class="c" data-c="${c}"><button class="pkb" data-act="pick" data-id="${id}" data-q="${c}" id="pb-${id}-${c}" aria-pressed="false">${t.pick}</button></div>`).join('');
+ h+=`</div><label class="note">${t.notes}<textarea data-k="note" data-id="${id}" rows="2" placeholder="${t.phNotes}">${esc(s.note||'')}</textarea></label>`;
+ h+=`<div class="ia"><button class="lnk" data-act="off" data-id="${id}">${t.notNeeded}</button>${i.custom?`<button class="lnk" data-act="del" data-id="${id}" data-cat="${i.cat}">${t.del}</button>`:''}</div></div></div>`;
+ return h;
+}
+function render(){
+ $('#cats').innerHTML=cats().map(c=>{
+  const open=ui.cats.has(c.id),on=c.items.filter(i=>!st(i.id).off),off=c.items.filter(i=>st(i.id).off);
+  let h=`<div class="cat${open?' open':''}" id="c-${c.id}"><button class="ch" data-act="cat" data-id="${c.id}" aria-expanded="${open}"><span><span class="cn">${esc(c.n)}</span><span class="small" id="cs-${c.id}"></span></span><b class="num" id="cv-${c.id}"></b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  if(open){
+   h+=on.map(itemHTML).join('');
+   if(off.length)h+=`<div class="offs"><span class="small">${t.offs}</span>${off.map(i=>`<button class="chip" data-act="on" data-id="${i.id}">${esc(nm(i))} +</button>`).join('')}</div>`;
+   h+=`<form class="add" data-cat="${c.id}"><input aria-label="${t.phAdd}" placeholder="${t.phAdd}" maxlength="60"><button class="btn">${t.add}</button></form>`;
+  }
+  return h+'</div>';
+ }).join('');
+ paintAll();
+}
+function paintItem(id){
+ const k=calc(id),s=st(id),is=$('#is-'+id),iv=$('#iv-'+id),L=t.L;
+ if(is){
+  let x=t.noQuotes,v='';
+  if(k.pk>=0){x=t.booked+(s.q[k.pk].v?' · '+s.q[k.pk].v:'');v=fmt(k.val)}
+  else if(k.n){x=t.nQuotes(k.n)+(k.n>1?' · '+t.rec(L[k.best]):'');v='≈ '+fmt(k.val)}
+  if(s.pu&&k.n&&!k.unit)x+=' · '+t.noQty;
+  is.textContent=x;iv.textContent=v;iv.classList.toggle('est',k.pk<0);$('#i-'+id).classList.toggle('done',k.pk>=0);
+ }
+ const g=$('#qg-'+id);if(!g)return;
+ for(let c=0;c<3;c++){
+  const q=s.q[c],p=pNum(q.p),win=k.pk<0&&k.n>1&&k.best===c;
+  g.querySelectorAll(`[data-c="${c}"]`).forEach(e=>{e.classList.toggle('pk',k.pk===c);e.classList.toggle('win',win)});
+  let h='';
+  if(p){
+   if(s.pu)h+=k.unit?`<div class="num">= ${fmt(p*k.unit)}</div>`:`<div class="bad">${t.setQty}</div>`;
+   if(k.sc[c]!=null)h+=`<div>${t.score} <b class="num">${k.sc[c]}</b></div>`;
+   if(k.pk===c)h+=`<span class="badge nv">${t.bBooked}</span>`;else if(win)h+=`<span class="badge">${t.bRec}</span>`;
+   if(k.cheap===c)h+=`<span class="badge alt">${t.bCheap}</span>`;
+  }
+  $(`#qr-${id}-${c}`).innerHTML=h||'<span class="small">—</span>';
+  const v=String(q.v||'').trim();
+  $(`#lk-${id}-${c}`).innerHTML=v?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((v+' '+(S.area||'')).trim())}" target="_blank" rel="noopener">${t.open} ↗</a>`:'<span class="small">—</span>';
+  const b=$(`#pb-${id}-${c}`);b.textContent=k.pk===c?t.picked:t.pick;b.setAttribute('aria-pressed',String(k.pk===c));
+ }
+}
+function paintCat(c){
+ const v=$('#cv-'+c.id),e=$('#cs-'+c.id);if(!v)return;
+ let tot=0,wq=0,act=0,done=0;
+ for(const i of c.items){const x=S.items[i.id];if(x&&x.off)continue;act++;const k=calc(i.id);tot+=k.val;if(k.n)wq++;if(k.pk>=0)done++}
+ v.textContent=tot?fmt(tot):'';e.textContent=wq?t.withQ(wq,act)+(done?' · '+t.nBooked(done):''):t.nItems(act);
+}
+function paintSum(){
+ const T2=totals(),B=pNum(S.budget),G=pInt(S.guests),dd=daysTo(S.date);
+ $('#meta').textContent=[S.names,dShow(S.date),dd>0?t.days(dd):dd===0?t.today:'',G?t.guests(G):''].filter(Boolean).join(' · ');
+ $('#tot').textContent=fmt(T2.est);
+ $('#bnote').textContent=B?t.ofBudget(fmt(B)):t.noBudget;
+ const sc=Math.max(B,T2.est)||1;
+ $('#bBook').style.width=T2.book/sc*100+'%';$('#bEst').style.width=(T2.est-T2.book)/sc*100+'%';
+ const m=$('#bMark');m.style.display=B?'':'none';m.style.left=`calc(${B/sc*100}% - 1.5px)`;
+ const left=B-T2.est,over=B&&left<0;
+ $('#kBook').textContent=fmt(T2.book);$('#kLeftL').textContent=over?t.kOver:t.kLeft;
+ $('#kLeft').textContent=B?fmt(Math.abs(left)):'—';$('#kLeft').classList.toggle('bad',!!over);
+ $('#kGuest').textContent=G&&T2.est?fmt(T2.est/G):'—';
+ const rows=cats().map(c=>({n:c.n,v:T2.per[c.id]})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v),mx=rows[0]?rows[0].v:1;
+ $('#split').innerHTML=rows.length>1?rows.map(r=>`<div class="srow"><span>${esc(r.n)}</span><b class="num">${fmt(r.v)}</b><span class="sb"><i style="width:${(r.v/mx*100).toFixed(1)}%"></i></span></div>`).join(''):'';
+ $('#stTot').textContent=fmt(T2.est);$('#stLeft').textContent=B?(over?t.kOver:t.kLeft)+' '+fmt(Math.abs(left)):'';
+ const any=Object.keys(S.items).some(id=>!S.items[id].off&&calc(id).n>0);
+ $('#intro').innerHTML=S.demo?`<p>${t.introDemo}</p><button class="btn" data-demo="0">${t.clearDemo}</button>`:any?'':`<p>${t.introStart}</p><button class="btn" data-demo="1">${t.demoBtn}</button>`;
+}
+function paintAll(){$$('.item').forEach(e=>paintItem(e.dataset.id));cats().forEach(paintCat);paintSum()}
+function paint(id){paintItem(id);const c=cats().find(c=>c.items.some(i=>i.id===id));if(c)paintCat(c);paintSum()}
+function paintCta(){
+ const box=$('#ctaAct');$('#refRow').hidden=!live();
+ if(live()&&S.requested)box.innerHTML=`<button class="btn" disabled>${t.ctaSentBtn}</button><p class="cnote">${t.ctaSent}</p>`;
+ else if(live())box.innerHTML=`<button class="btn" id="reqBtn">${t.ctaBtn}</button><p class="cnote">${t.ctaNote}</p>`;
+ else box.innerHTML=`<a class="btn" href="${CONFIG.requestUrl}" target="_blank" rel="noopener">${t.ctaBtn} ↗</a><p class="cnote">amazedjs.gr</p>`;
+}
+function applyLang(){
+ t=T[lang];NF=new Intl.NumberFormat(LOC[lang],{style:'currency',currency:'EUR',maximumFractionDigits:0,minimumFractionDigits:0});
+ document.documentElement.lang=lang;document.title=lang==='el'?'Κοστολόγηση Γάμου':'Wedding Budget';
+ $$('[data-t]').forEach(e=>{const v=t[e.dataset.t];if(typeof v==='string')e.textContent=v});
+ $$('[data-tp]').forEach(e=>{e.placeholder=t[e.dataset.tp]});
+ const lb=$('#lang');lb.textContent=t.langBtn;lb.setAttribute('aria-label',t.langAria);
+ $('#t-share').textContent=canShare?t.share:t.copySum;$('#t-reset').textContent=t.reset;
+ render();paintCta();save();
+}
+
+let sv;
+function save(){clearTimeout(sv);sv=setTimeout(()=>{let ok=true;try{localStorage.setItem(KEY,JSON.stringify(lean()))}catch(e){ok=false}$('#saved').textContent=ok?t.savedOk:t.savedNo},250)}
+let tt;
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2800)}
+async function copy(x,msg){
+ try{await navigator.clipboard.writeText(x);toast(msg)}
+ catch(e){const a=document.createElement('textarea');a.value=x;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?msg:t.copyFail)}
+}
+function summaryText(){
+ const T2=totals(),B=pNum(S.budget),G=pInt(S.guests),out=[t.sumTitle+(S.names?' · '+S.names:'')];
+ const meta=[dShow(S.date),G?t.guests(G):'',S.area].filter(Boolean).join(' · ');if(meta)out.push(meta);
+ out.push('',t.sumEst(fmt(T2.est),fmt(T2.book)));
+ if(B)out.push(`${t.sumBudget}: ${fmt(B)} · ${B-T2.est<0?t.sumOver+' '+fmt(T2.est-B):t.sumLeft+' '+fmt(B-T2.est)}`);
+ for(const c of cats()){
+  const rows=[];
+  for(const i of c.items){const s=S.items[i.id];if(!s||s.off)continue;const k=calc(i.id);if(!k.n)continue;const q=s.q[k.pk>=0?k.pk:k.best];rows.push(`• ${nm(i)}: ${fmt(k.val)}${q.v?' · '+q.v:''} (${k.pk>=0?t.sBooked:k.n>1?t.sRec:t.sOffer})`)}
+  if(rows.length)out.push('',c.n+' · '+fmt(T2.per[c.id]),...rows);
+ }
+ out.push('',live()?t.sumFootRef+' '+formLink():t.sumFoot);return out.join('\n');
+}
+function loadDemo(){
+ for(const [id,d] of Object.entries(DEMO)){const s=st(id);s.q=[0,1,2].map(i=>{const r=d.q[i];return r?{v:t.demo[d.k]+' '+t.L[i],p:r[1],r:r[2],n:r[3],i:r[4]}:{}});s.pick=d.pick??-1;if(d.pu)s.pu=true;s.off=false}
+ S.demo={g:!S.guests,b:!S.budget};if(!S.guests)S.guests='150';if(!S.budget)S.budget='25000';
+ ui.cats.add('dexiosi');ui.items.add('xoros');syncSettings();save();render();
+}
+function clearDemo(){for(const id in DEMO)delete S.items[id];if(S.demo){if(S.demo.g)S.guests='';if(S.demo.b)S.budget=''}S.demo=null;ui.items.clear();syncSettings();save();render()}
+const SF=['names','date','area','guests','budget'];
+function syncSettings(){SF.forEach(f=>{const e=$('#s-'+f);if(e.value!==(S[f]||''))e.value=S[f]||''});$$('#seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===S.mode)))}
+const refocus=sel=>{const e=document.querySelector(sel);if(e)e.focus({preventScroll:true})};
+
+/* Κλήσεις στην OPS με τον ίδιο dispatcher που χρησιμοποιεί η φόρμα leads: GET ?fn=&args= · POST {fn,args} ως text/plain · απάντηση {ok,result|error} */
+function api(fn,args,post){
+ const p=post?fetch(CONFIG.opsUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})
+  :fetch(CONFIG.opsUrl+'?fn='+encodeURIComponent(fn)+'&args='+encodeURIComponent(JSON.stringify(args)));
+ return p.then(r=>r.text()).then(x=>{let d=null;try{d=JSON.parse(x)}catch(e){}if(!d||typeof d!=='object')throw new Error('net');if(!d.ok)throw new Error(d.error||'error');return d.result||{}});
+}
+function applyLead(r){
+ const d=r.data||{};
+ if(S.prefilled!==S.lead){for(const f of SF)if(d[f]!=null&&d[f]!==''&&!S[f])S[f]=String(d[f]);S.prefilled=S.lead}
+ if(!qs.get('lang')&&T[r.lang]&&!S.lang)lang=r.lang;
+ if(r.requested)S.requested=S.requested||String(r.requested);
+ if(r.ref)S.ref=String(r.ref);
+ S.verified=S.lead;
+}
+function showTool(){document.documentElement.classList.remove('gating');$('#gate').hidden=true;$('#app').hidden=false;syncSettings();applyLang()}
+function showGate(kind,msg){
+ document.documentElement.classList.add('gating');$('#gate').hidden=false;
+ // 9.12.30: links προς τη φόρμα με target="_top" (μέσα σε iframe ανοίγει όλη η σελίδα, όχι το site μέσα στο iframe)
+ const box=$('#gateBox'),form=`<a class="btn solid" href="${esc((CONFIG.formUrl||{})[lang]||CONFIG.requestUrl)}" target="_top">${t.gNoBtn}</a>`;
+ if(kind==='loading')box.innerHTML=`<p>${t.gLoading}</p>`;
+ else if(kind==='verify')box.innerHTML=`<h2>${t.gVerH}</h2><p>${t.gVerP}</p><form id="verForm"><input type="email" id="verEmail" autocomplete="email" aria-label="${t.gEmail}" placeholder="${t.gEmail}" required>${msg?`<p class="err">${msg}</p>`:''}<button class="btn solid">${t.gVerBtn}</button></form><p class="alt">${t.gNotYours} <a href="${esc((CONFIG.formUrl||{})[lang]||CONFIG.requestUrl)}" target="_top">${t.gNotYoursLink}</a></p>`;
+ else if(kind==='error')box.innerHTML=`<p>${t.gErrP}</p><button class="btn solid" id="gRetry">${t.gRetry}</button>`;
+ else box.innerHTML=`<h2>${t.gNoH}</h2><p>${kind==='invalid'?t.gBadP:t.gNoP}</p>${form}`;
+}
+async function gate(){
+ if(!gated){showTool();return}
+ if(!S.lead){showGate('none');return}
+ const known=S.verified===S.lead,done=()=>{save();if(known)paintCta();else showTool()};
+ if(known)showTool();else showGate('loading');
+ try{
+  const r=await api('getGuideLead',[S.lead,S.dev]);
+  if(r.status==='ok'){applyLead(r);done();return}
+  if(r.status==='new_device'&&!r.needEmail){const r2=await api('registerGuideDevice',[S.lead,S.dev,''],true);if(r2.status==='ok'){applyLead(r2);done();return}}
+  if(r.status==='new_device'){S.verified='';save();showGate('verify');return}
+  S.verified='';save();showGate('invalid');
+ }catch(e){if(S.verified===S.lead)showTool();else showGate('error')}
+}
+$('#gate').addEventListener('click',e=>{if(e.target.closest('#gRetry'))gate()});
+$('#gate').addEventListener('submit',async e=>{
+ e.preventDefault();const em=$('#verEmail'),b=e.target.querySelector('button');if(!em||!em.value.trim())return;
+ b.disabled=true;
+ try{const r=await api('registerGuideDevice',[S.lead,S.dev,em.value.trim().toLowerCase()],true);
+  if(r.status==='ok'){applyLead(r);save();showTool();return}
+  showGate(r.status==='invalid'?'invalid':'verify',r.status==='locked'?t.gLocked:r.status==='invalid'?'':t.gWrong);
+ }catch(x){showGate('verify',t.gErrP)}
+});
+async function requestProposal(b){
+ b.disabled=true;b.textContent=t.ctaSending;
+ try{
+  const r=await api('requestGuideProposal',[S.lead,S.dev,{lang,names:S.names,date:S.date,area:S.area,guests:pInt(S.guests)||null,budget:pNum(S.budget)||null}],true);
+  if(r.status!=='ok'&&r.status!=='already')throw 0;S.requested=new Date().toISOString();save();paintCta();
+ }catch(e){b.disabled=false;b.textContent=t.ctaBtn;toast(t.ctaErr)}
+}
+
+const C=$('#cats');
+C.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ const a=b.dataset.act,id=b.dataset.id,tog=(set,x)=>set.has(x)?set.delete(x):set.add(x);
+ if(a==='cat'){tog(ui.cats,id);render();refocus(`[data-act="cat"][data-id="${id}"]`)}
+ else if(a==='item'){tog(ui.items,id);render();refocus(`[data-act="item"][data-id="${id}"]`)}
+ else if(a==='pick'){const s=st(id),q=+b.dataset.q;if(!pNum(s.q[q].p)){toast(t.needPrice);return}s.pick=s.pick===q?-1:q;save();paint(id)}
+ else if(a==='off'){st(id).off=true;ui.items.delete(id);save();const cid=b.closest('.cat').id.slice(2);render();refocus(`[data-act="cat"][data-id="${cid}"]`)}
+ else if(a==='on'){st(id).off=false;save();render()}
+ else if(a==='del'){const c=b.dataset.cat;S.custom[c]=(S.custom[c]||[]).filter(x=>x[0]!==id);delete S.items[id];ui.items.delete(id);save();render();refocus(`[data-act="cat"][data-id="${c}"]`)}
+});
+const onField=e=>{
+ const el=e.target,id=el.dataset.id,k=el.dataset.k;if(!id||!k)return;
+ const s=st(id);
+ if(k==='pu'){if(e.type!=='change')return;s.pu=el.checked;save();render();refocus(`[data-k="pu"][data-id="${id}"]`);return}
+ if(el.dataset.q!=null)s.q[+el.dataset.q][k]=el.value;else s[k]=el.value;
+ save();if(k!=='note')paint(id);
+};
+C.addEventListener('input',onField);
+C.addEventListener('change',e=>{if(e.target.dataset.k==='pu'||e.target.tagName==='SELECT')onField(e)});
+C.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target,n=f.querySelector('input').value.trim();if(!n)return;
+ const c=f.dataset.cat,id='x'+Date.now().toString(36);(S.custom[c]=S.custom[c]||[]).push([id,n]);ui.items.add(id);save();render();
+ const it=$('#i-'+id);if(it)it.scrollIntoView({block:'nearest'});
+});
+SF.forEach(f=>$('#s-'+f).addEventListener('input',e=>{S[f]=e.target.value;save();if(f==='guests')$$('[data-k="qty"]').forEach(i=>i.placeholder=pInt(S.guests)||t.phQty);paintAll()}));
+$('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.m;save();syncSettings();paintAll()});
+$('#intro').addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(!b)return;b.dataset.demo==='1'?loadDemo():clearDemo()});
+$('#lang').addEventListener('click',()=>{lang=lang==='el'?'en':'el';S.lang=lang;applyLang();if(!$('#gate').hidden)gate()});
+$('#t-ref').addEventListener('click',async()=>{
+ const x=t.refText+' '+formLink();
+ if(canShare){try{await navigator.share({text:x});return}catch(e){if(e&&e.name==='AbortError')return}}
+ copy(x,t.refCopied);
+});
+$('#ctaAct').addEventListener('click',e=>{const b=e.target.closest('#reqBtn');if(b)requestProposal(b)});
+
+// 9.12.30: και μέσα σε iframe (το site δίνει allow="web-share")· αν ο browser αρνηθεί → αντιγραφή
+const canShare=!!navigator.share;
+$('#t-share').addEventListener('click',async()=>{
+ const x=summaryText();
+ if(canShare){try{await navigator.share({title:t.sumTitle,text:x});return}catch(e){if(e&&e.name==='AbortError')return}}
+ copy(x,t.copiedSum);
+});
+if(!framed){const p=$('#t-print');p.hidden=false;p.addEventListener('click',()=>{$('#print').textContent=summaryText();window.print()})}
+window.addEventListener('beforeprint',()=>{$('#print').textContent=summaryText()});
+$('#t-code').addEventListener('click',()=>copy(btoa(unescape(encodeURIComponent(JSON.stringify({...lean(),dev:undefined,verified:undefined})))),t.copiedCode));
+$('#t-imp').addEventListener('click',()=>{
+ try{const d=JSON.parse(decodeURIComponent(escape(atob($('#t-in').value.trim()))));if(!d||typeof d.items!=='object')throw 0;
+  const dev=S.dev,ver=S.verified,lead=S.lead;S={...blank(),...d,dev,verified:d.lead===lead?ver:''};if(T[S.lang])lang=S.lang;$('#t-in').value='';
+  if(gated&&S.verified!==S.lead){save();gate()}else{syncSettings();applyLang()}toast(t.loaded)}
+ catch(e){toast(t.badCode)}
+});
+let armed=0;const rb=$('#t-reset');
+rb.addEventListener('click',()=>{
+ if(!armed){armed=1;rb.textContent=t.resetSure;setTimeout(()=>{armed=0;rb.textContent=t.reset},4000);return}
+ armed=0;const keep={};KEEP.forEach(k=>keep[k]=S[k]);S={...blank(),...keep};ui.items.clear();syncSettings();render();save();rb.textContent=t.reset;toast(t.resetDone);
+});
+
+const io=new IntersectionObserver(([en])=>{$('#strip').classList.toggle('show',!en.isIntersecting&&en.boundingClientRect.top<0)});
+io.observe($('#total'));
+gate();
+}
+</script>
+</body>
+</html>
