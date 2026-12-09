@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <!--
-  NDT OPS · Δημόσια φόρμα leads · build 9.9.3 · 9.12.30 (οδηγός κοστολόγησης: καλεσμένοι / προϋπολογισμός, ?ref= σύσταση, amzFormDone για Meta Pixel)
+  NDT OPS · Δημόσια φόρμα leads · build 9.9.3 · 9.12.30 (οδηγός κοστολόγησης: καλεσμένοι / προϋπολογισμός, ?ref= σύσταση, amzFormDone για Meta Pixel) · 9.12.31 (ύψος iframe = περιεχόμενο, μόνο όταν αλλάζει)
   Μία σελίδα για όλες τις φόρμες: form.html?f=<κωδικός> (+ &kiosk=1 για τα tablet του περιπτέρου).
   Ρυθμίσεις φόρμας: OPS → Leads → 📋 Φόρμες. Server: apps-script/LeadForms.gs (getLeadFormPublic · submitLeadForm).
   Χωρίς React / build: φορτώνει γρήγορα σε κινητό (QR) και σε iframe στο site.
@@ -130,8 +130,19 @@ input:disabled{opacity:.35}
     return m && FIX[m[2]] ? m[1] + '@' + FIX[m[2]] : '';
   }
 
+  // 9.12.31: ύψος του ΠΕΡΙΕΧΟΜΕΝΟΥ (.wrap), όχι documentElement.scrollHeight: με body{min-height:100vh}, μέσα σε iframe
+  // το scrollHeight είναι πάντα ≥ το ύψος του iframe → η σελίδα βάζει +20 → resize → ξανά → το iframe μεγάλωνε χωρίς τέλος.
+  // Στέλνει μόνο όταν αλλάζει (ResizeObserver στο .wrap: εικόνα λογοτύπου, μηνύματα, σφάλματα).
+  var lastHeight = 0;
   function postHeight() {
-    try { if (window.parent && window.parent !== window) window.parent.postMessage({ amzFormHeight: document.documentElement.scrollHeight }, '*'); } catch (e) { /* εκτός iframe */ }
+    try {
+      if (!window.parent || window.parent === window) return;   // εκτός iframe
+      var w = document.querySelector('.wrap');
+      var h = w ? Math.ceil(w.getBoundingClientRect().height) : 0;
+      if (!h || h === lastHeight) return;
+      lastHeight = h;
+      window.parent.postMessage({ amzFormHeight: h }, '*');
+    } catch (e) { /* εκτός iframe */ }
   }
   // 9.12.30: επιτυχής υποβολή → η σελίδα του site στέλνει «Lead» στο Meta Pixel
   function postDone() {
@@ -267,6 +278,7 @@ input:disabled{opacity:.35}
   }
   window.addEventListener('online', flush);
   window.addEventListener('resize', postHeight);
+  if (window.ResizeObserver) { try { new ResizeObserver(postHeight).observe(app); } catch (e) { /* παλιός browser: μένει το resize */ } }   // 9.12.31
   load();
 })();
 </script>
